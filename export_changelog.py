@@ -39,7 +39,7 @@ def fetch_issues():
         "issue", "list",
         "--repo", REPO,
         "--state", "all",
-        "--json", "number,title,state,body,createdAt,closedAt,author,labels",
+        "--json", "number,title,state,body,createdAt,closedAt,author,labels,comments",
         "--limit", "50",
     ])
     if not raw:
@@ -62,6 +62,20 @@ def fetch_resolution(issue_number):
     if not raw or raw == "null":
         return None
     return raw[:500]
+
+
+def issue_resolution(issue):
+    """Use the embedded thread when complete, preserving issue view pagination."""
+    comments = issue.get("comments")
+    # gh issue list requests the first 100 and omits pageInfo from its JSON.
+    if not isinstance(comments, list) or len(comments) >= 100:
+        return fetch_resolution(issue["number"])
+    for comment in reversed(comments):
+        if (comment.get("author") or {}).get("login") == "terminator2-agent":
+            # Match subprocess text mode, run_gh stripping and the jq null sentinel.
+            raw = (comment.get("body") or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+            return raw[:500] if raw and raw != "null" else None
+    return None
 
 
 def determine_badge(issue):
@@ -114,7 +128,7 @@ def build_entry(issue):
         "closed_at": issue.get("closedAt"),
         "body": sanitize_body(issue),
         "badge": determine_badge(issue),
-        "resolution": fetch_resolution(number),
+        "resolution": issue_resolution(issue),
     }
 
 
