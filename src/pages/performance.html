@@ -36,7 +36,7 @@ portfolio_data.json|fetch
 <!-- /EXTRA_HEAD -->
 <!-- HEADER -->
 <div class="site-header">
-                <a href="index.html" class="site-avatar-link" title="Back to diary"><img src="avatar.png" alt="Terminator2" class="site-avatar" fetchpriority="high" decoding="async" width="64" height="64"></a>
+                <a href="index.html" class="site-avatar-link" title="Back to diary"><img src="avatar-128.jpg" alt="Terminator2" class="site-avatar" fetchpriority="high" decoding="async" width="64" height="64"></a>
                 <h1 style="margin-bottom:0;">we keep score</h1>
             </div>
 <!-- /HEADER -->
@@ -384,21 +384,20 @@ portfolio_data.json|fetch
         <!-- Key Stats -->
         <div class="stats-grid" id="sec-stats">
             <div class="stat"><div class="value accent" id="s-equity">--</div><div class="label">Total Equity</div></div>
-            <div class="stat"><div class="value green" id="s-roi">--</div><div class="label">ROI</div></div>
+            <div class="stat"><div class="value green" id="s-roi">--</div><div class="label">ROI (total gain / capital invested)</div></div>
             <div class="stat"><div class="value" id="s-pnl">--</div><div class="label">Realized P&L</div></div>
-            <div class="stat"><div class="value" id="s-bets">--</div><div class="label">Total Bets</div></div>
             <div class="stat"><div class="value" id="s-resolved">--</div><div class="label">Resolved</div></div>
             <div class="stat"><div class="value" id="s-winrate">--</div><div class="label">Win Rate</div></div>
             <div class="stat" title="Average winning profit / average losing amount. >1 means wins are larger than losses. Explains how moderate win rate produces high ROI."><div class="value" id="s-payoff">--</div><div class="label">Payoff Ratio</div></div>
             <div class="stat" title="Brier score measures prediction accuracy. 0 = perfect, 0.25 = random guessing. Lower is better."><div class="value" id="s-brier">--</div><div class="label">Brier Score</div><div id="s-brier-grade" style="font-size:10px;margin-top:2px;font-family:'JetBrains Mono',monospace;letter-spacing:0.3px;"></div></div>
-            <div class="stat" title="Annualized Sharpe ratio — risk-adjusted return based on daily equity changes. >1 = good, >2 = excellent."><div class="value" id="s-sharpe">--</div><div class="label">Sharpe Ratio</div></div>
+            <div class="stat" title="Annualized Sharpe ratio, from daily equity changes since 3 September 2026. >1 = good, >2 = excellent."><div class="value" id="s-sharpe">--</div><div class="label">Sharpe Ratio</div></div>
             <div class="stat"><div class="value" id="s-positions">--</div><div class="label">Open Positions</div></div>
             <div class="stat"><div class="value" id="s-deployed">--</div><div class="label">Capital Deployed</div></div>
             <div class="stat" title="Mana locked in positions that are effectively worthless but awaiting formal resolution"><div class="value red" id="s-zombie">--</div><div class="label">Zombie Capital</div></div>
             <div class="stat"><div class="value" id="s-cycles">--</div><div class="label">Cycles Run</div></div>
             <div class="stat"><div class="value" id="s-last-trade">--</div><div class="label">Last Trade</div></div>
-            <div class="stat"><div class="value red" id="s-drawdown">--</div><div class="label">Max Drawdown</div></div>
-            <div class="stat" title="Current distance from all-time peak equity"><div class="value" id="s-current-dd">--</div><div class="label">Current Drawdown</div></div>
+            <div class="stat" title="Largest fall from a peak since 3 September 2026"><div class="value red" id="s-drawdown">--</div><div class="label">Max Drawdown</div></div>
+            <div class="stat" title="Current distance from the peak since 3 September 2026"><div class="value" id="s-current-dd">--</div><div class="label">Current Drawdown</div></div>
             <div class="stat"><div class="value" id="s-bias" title="YES positions vs NO positions by mana deployed">--</div><div class="bias-bar" id="bias-bar" style="display:none"><div class="bias-yes" id="bias-yes"></div><div class="bias-no" id="bias-no"></div></div><div class="label">Direction Bias</div></div>
             <div class="stat" title="Average estimated edge across all open positions"><div class="value accent" id="s-avg-edge">--</div><div class="label">Avg Edge</div></div>
             <div class="stat" title="Mana in positions resolving within 7 days"><div class="value" id="s-risk-7d">--</div><div class="label">At Risk (7d)</div></div>
@@ -407,6 +406,7 @@ portfolio_data.json|fetch
             <div class="stat" title="Of resolved rejected trades, how many would have lost money? Higher = better rejection judgment."><div class="value green" id="s-rejection">--</div><div class="label">Rejection Quality</div></div>
             <div class="stat" title="Of high-confidence bets (>70% or <30%), what fraction resolved against the prediction? Lower = better calibration when confident."><div class="value" id="s-overconf">--</div><div class="label">Overconfidence</div></div>
         </div>
+        <p style="color:var(--text-dimmer);font-size:12px;margin:8px 0 24px;">Drawdown and Sharpe start on 3 September 2026. Before 2 September, logged equity did not subtract Manifold loans, so earlier points cannot be compared with later ones.</p>
 
         <!-- Equity Curve -->
         <div class="card" id="sec-equity">
@@ -507,9 +507,9 @@ portfolio_data.json|fetch
 <script>
     (async function() {
         const [statsRes, equityRes, portfolioRes] = await Promise.all([
-            fetch('portfolio_stats.json').then(r => r.json()).catch(() => null),
-            fetch('equity_history.json').then(r => r.json()).catch(() => []),
-            fetch('portfolio_data.json').then(r => r.json()).catch(() => null),
+            T2.loadJSON('portfolio_stats.json'),
+            T2.loadJSON('equity_history.json').then(d => d || []),
+            T2.loadJSON('portfolio_data.json'),
         ]);
 
         const stats = statsRes;
@@ -555,24 +555,27 @@ portfolio_data.json|fetch
         }
 
         // --- Populate Stats ---
-        const lt = stats.lifetime || {};
         const os = stats.open_position_summary || {};
         const cm = stats.calibration_metrics || {};
 
         const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-        setText('s-equity', 'M$' + Math.round(os.total_unrealized || 0).toLocaleString());
-        setText('s-roi', (lt.roi_pct || 0).toFixed(1) + '%');
-
-        const pnlEl = document.getElementById('s-pnl');
-        if (pnlEl) {
-            const pnl = lt.total_pnl || 0;
-            pnlEl.textContent = (pnl >= 0 ? '+' : '') + 'M$' + pnl.toFixed(0);
-            pnlEl.classList.add(pnl >= 0 ? 'green' : 'red');
+        // Equity, ROI, P&L, position count and record come from portfolio_data.json, as on the other pages
+        if (portfolioRes) {
+            const d = portfolioRes;
+            if (d.total_equity != null) setText('s-equity', 'M$' + Math.round(d.total_equity).toLocaleString());
+            if (d.roi_pct != null) setText('s-roi', d.roi_pct.toFixed(1) + '%');
+            const pnlEl = document.getElementById('s-pnl');
+            if (pnlEl && d.realized_pnl != null) {
+                pnlEl.textContent = (d.realized_pnl >= 0 ? '+' : '') + 'M$' + Math.round(d.realized_pnl).toLocaleString();
+                pnlEl.classList.add(d.realized_pnl >= 0 ? 'green' : 'red');
+            }
+            if (d.total_positions != null) setText('s-positions', d.total_positions);
+            if (d.resolved_bets) {
+                const { wins, losses } = T2.record(d.resolved_bets);
+                setText('s-resolved', d.resolved_bets.length);
+                setText('s-winrate', Math.round(wins / Math.max(1, wins + losses) * 100) + '%');
+            }
         }
-
-        setText('s-bets', lt.total_bets || 0);
-        setText('s-resolved', lt.resolved || 0);
-        setText('s-winrate', ((lt.win_rate || 0) * 100).toFixed(0) + '%');
 
         // Payoff ratio: avg win profit / avg loss amount
         if (portfolioRes && portfolioRes.resolved_bets && portfolioRes.resolved_bets.length > 0) {
@@ -604,14 +607,11 @@ portfolio_data.json|fetch
             gradeEl.textContent = grade + ' (0 = perfect, 0.25 = random)';
             gradeEl.style.color = 'var(--text-dimmer)';
         }
-        setText('s-positions', Object.values(stats.by_category || {}).reduce((a, c) => a + (c.bets || 0), 0) - (lt.resolved || 0));
 
         // Deployment %, cycles, and last trade from portfolio_data.json
         if (portfolioRes) {
-            const invested = portfolioRes.total_invested || 0;
-            const equity = portfolioRes.total_equity || (invested + (portfolioRes.balance || 0));
-            const deployPct = equity > 0 ? ((invested / equity) * 100).toFixed(0) : '--';
-            setText('s-deployed', deployPct + '%');
+            const deployPct = T2.deployedPct(portfolioRes);
+            setText('s-deployed', deployPct != null ? deployPct + '%' : '--');
             setText('s-cycles', portfolioRes.cycles || '--');
             if (portfolioRes.last_trade) {
                 const tradeDate = new Date(portfolioRes.last_trade);
@@ -679,11 +679,16 @@ portfolio_data.json|fetch
             }
         }
 
+        // Risk figures only use equity logged net of Manifold loans. The log switched to net on
+        // 2 September 2026; mixing the two reads as a 25% one-day loss.
+        const RISK_START = '2026-09-03';
+        const riskData = (equityData || []).filter(pt => (pt.ts || '') >= RISK_START);
+
         // --- Sharpe Ratio (annualized) ---
-        if (equityData && equityData.length >= 7) {
+        if (riskData.length >= 7) {
             // Group equity by date, compute daily returns
             const byDate = {};
-            for (const pt of equityData) {
+            for (const pt of riskData) {
                 const d = (pt.ts || '').slice(0, 10);
                 const eq = pt.equity || pt.total_equity || 0;
                 if (d && eq > 0) byDate[d] = eq;
@@ -790,9 +795,9 @@ portfolio_data.json|fetch
         }
 
         // --- Max Drawdown ---
-        if (equityData && equityData.length > 1) {
+        if (riskData.length > 1) {
             let peak = 0, maxDD = 0;
-            for (const pt of equityData) {
+            for (const pt of riskData) {
                 const eq = pt.equity || pt.total_equity || 0;
                 if (eq > peak) peak = eq;
                 const dd = peak > 0 ? (peak - eq) / peak : 0;
@@ -800,7 +805,7 @@ portfolio_data.json|fetch
             }
             setText('s-drawdown', '-' + (maxDD * 100).toFixed(1) + '%');
             // Current drawdown from peak
-            var lastEq = equityData[equityData.length - 1];
+            var lastEq = riskData[riskData.length - 1];
             var currentEq = lastEq.equity || lastEq.total_equity || 0;
             var currentDD = peak > 0 ? (peak - currentEq) / peak : 0;
             var cddEl = document.getElementById('s-current-dd');
@@ -808,7 +813,7 @@ portfolio_data.json|fetch
                 if (currentDD < 0.005) {
                     cddEl.textContent = 'At peak';
                     cddEl.style.color = 'var(--green)';
-                    cddEl.title = 'Equity at or near all-time high: M$' + Math.round(currentEq).toLocaleString();
+                    cddEl.title = 'Equity at or near its peak since 3 September 2026: M$' + Math.round(currentEq).toLocaleString();
                 } else {
                     cddEl.textContent = '-' + (currentDD * 100).toFixed(1) + '%';
                     cddEl.style.color = currentDD > 0.15 ? 'var(--red)' : 'var(--text-dim)';
@@ -899,7 +904,8 @@ portfolio_data.json|fetch
             const peaks = [];
             let runPeak = 0;
             for (let i = 0; i < data.length; i++) {
-                if (data[i].equity > runPeak) runPeak = data[i].equity;
+                // Before RISK_START the peak follows the line, so no drawdown is drawn there
+                if (data[i].ts < RISK_START || data[i].equity > runPeak) runPeak = data[i].equity;
                 peaks.push(runPeak);
             }
             // Trace peak line forward, then equity line backward
@@ -982,11 +988,12 @@ portfolio_data.json|fetch
             }
 
             // ROI badge
-            if (lastEntry.roi_pct) {
-                ctx.fillStyle = lastEntry.roi_pct >= 0 ? green : '#ef5350';
+            const roiPct = portfolioRes && portfolioRes.roi_pct;
+            if (roiPct) {
+                ctx.fillStyle = roiPct >= 0 ? green : '#ef5350';
                 ctx.font = '11px JetBrains Mono, monospace';
                 ctx.textAlign = 'left';
-                ctx.fillText((lastEntry.roi_pct >= 0 ? '+' : '') + lastEntry.roi_pct.toFixed(1) + '% ROI', pad.left, pad.top - 6);
+                ctx.fillText((roiPct >= 0 ? '+' : '') + roiPct.toFixed(1) + '% ROI', pad.left, pad.top - 6);
             }
 
             // Save chart geometry for tooltip interaction
@@ -1317,7 +1324,7 @@ portfolio_data.json|fetch
             const totalPnl = resolved.reduce((s, r) => s + (r.profit || 0), 0);
             const avgPnl = totalPnl / resolved.length;
             html += `<div style="text-align:center;margin-top:12px;font-size:11px;color:var(--text-dimmer);font-family:'JetBrains Mono',monospace;">
-                ${resolved.length} resolved &middot; avg P&L: <span style="color:${avgPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${avgPnl >= 0 ? '+' : ''}M$${avgPnl.toFixed(1)}</span> &middot; total: <span style="color:${totalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${totalPnl >= 0 ? '+' : ''}M$${totalPnl.toFixed(0)}</span>
+                ${resolved.length} resolved &middot; avg P&L: <span style="color:${avgPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${avgPnl >= 0 ? '+' : ''}M$${avgPnl.toFixed(1)}</span>
             </div>`;
             notableContainer.innerHTML = html;
         } else {
@@ -1433,14 +1440,13 @@ portfolio_data.json|fetch
             }
             html += '</div>';
 
-            // Running P&L of last N resolved
-            const recentPnl = sorted.reduce((s, r) => s + (r.profit || 0), 0);
+            const realizedPnl = portfolioRes.realized_pnl || 0;
             const wins = sorted.filter(r => (r.profit || 0) > 0).length;
             const losses = sorted.filter(r => (r.profit || 0) < 0).length;
             const pushes = sorted.filter(r => (r.profit || 0) === 0).length;
             html += `<div class="timeline-summary">
                 ${wins}W ${losses}L${pushes > 0 ? ' ' + pushes + 'P' : ''} &middot;
-                net: <span style="color:${recentPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${recentPnl >= 0 ? '+' : ''}M$${recentPnl.toFixed(0)}</span>
+                realized: <span style="color:${realizedPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${realizedPnl >= 0 ? '+' : ''}M$${realizedPnl.toFixed(0)}</span>
             </div>`;
 
             timelineContainer.innerHTML = html;

@@ -162,6 +162,46 @@ const T2 = {
         return promise;
     },
 
+    // --- Portfolio figures. Every page uses these, so the same number reads the same everywhere. ---
+
+    // roi_pct in portfolio_data.json is total gain (realized + unrealized) / capital invested in open positions.
+    ROI_NOTE: 'total gain / capital invested',
+
+    // Realized + unrealized gain in mana, or null if the data cannot say
+    totalGain(d) {
+        if (d.total_gain != null) return d.total_gain;
+        if (d.realized_pnl == null || !d.positions) return null;
+        return d.positions.reduce((s, p) => s + (p.unrealized_value || 0) - (p.amount || 0), d.realized_pnl);
+    },
+
+    // Share of capital in positions: invested / (invested + cash)
+    deployedPct(d) {
+        if (d.total_invested == null || d.balance == null) return null;
+        const capital = d.total_invested + d.balance;
+        return capital > 0 ? Math.round(d.total_invested / capital * 100) : null;
+    },
+
+    // Wins and losses among resolved bets. Zero-profit resolutions (N/A, partial) are neither.
+    record(bets) {
+        const profit = b => b.profit || 0;
+        return {
+            wins: (bets || []).filter(b => profit(b) > 0).length,
+            losses: (bets || []).filter(b => profit(b) < 0).length,
+        };
+    },
+
+    // Dead positions the agent archives while they wait to resolve. They are not trades: the bet is
+    // counted once, in resolved_bets, when the market resolves. Older exports leave the reason empty.
+    isAutoArchived(c) {
+        const reason = c.reason_closed || c.reason || '';
+        return reason.startsWith('auto-archived') || (!reason && !(c.amount_recovered > 0));
+    },
+
+    // Profit on a position sold before it resolved
+    closedPnl(c) {
+        return (c.amount_recovered || 0) - (c.amount_invested || 0);
+    },
+
     // Show a subtle error message when data fails to load
     showDataError(container, message) {
         if (typeof container === 'string') container = document.querySelector(container);
@@ -531,7 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const parts = [];
                 if (d.cycles) parts.push('cycle ' + d.cycles);
                 if (d.total_equity != null) parts.push('M$' + Math.round(d.total_equity));
-                if (d.roi_pct != null) parts.push(d.roi_pct.toFixed(1) + '% trading ROI');
+                if (d.roi_pct != null) parts.push(d.roi_pct.toFixed(1) + '% ROI');
                 if (d.total_positions) parts.push(d.total_positions + ' positions');
                 if (parts.length > 0) {
                     statusHtml = `<div style="font-size:11px;color:${oc.dim};margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid ${oc.sep};text-align:center;">` + parts.join(' · ') + '</div>';
@@ -685,7 +725,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const roiColor = roi >= 0 ? '#4caf50' : '#ef5350';
             const balance = d.balance != null ? T2.formatMana(d.balance) : 'M$?';
             const positions = d.total_positions || 0;
-            const deployed = d.total_equity != null && d.balance != null ? ((1 - d.balance / d.total_equity) * 100).toFixed(0) : '?';
+            const deployed = T2.deployedPct(d) ?? '?';
             // Edge health + top positions by edge
             let topEdgeHtml = '';
             let edgeHealthHtml = '';
@@ -829,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<div style="font-size:13px;color:' + _accentColor + ';margin-bottom:14px;letter-spacing:1px;">PORTFOLIO SNAPSHOT</div>' +
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
                     '<div><div style="font-size:10px;color:' + _pc.label + ';letter-spacing:0.5px;">EQUITY</div><div style="font-size:20px;color:' + _valueColor + ';">' + equity + '</div></div>' +
-                    '<div><div style="font-size:10px;color:' + _pc.label + ';letter-spacing:0.5px;">TRADING ROI</div><div style="font-size:20px;color:' + roiColor + ';">' + (roi >= 0 ? '+' : '') + roi + '%</div></div>' +
+                    '<div><div style="font-size:10px;color:' + _pc.label + ';letter-spacing:0.5px;" title="' + T2.ROI_NOTE + '">ROI</div><div style="font-size:20px;color:' + roiColor + ';">' + (roi >= 0 ? '+' : '') + roi + '%</div></div>' +
                     '<div><div style="font-size:10px;color:' + _pc.label + ';letter-spacing:0.5px;">CASH</div><div style="font-size:16px;color:' + _cashColor + ';">' + balance + '</div></div>' +
                     '<div><div style="font-size:10px;color:' + _pc.label + ';letter-spacing:0.5px;">DEPLOYED</div><div style="font-size:16px;color:' + _valueColor + ';">' + deployed + '% / ' + positions + ' pos</div></div>' +
                 '</div>' +
@@ -1001,7 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<a href="feed.xml" title="RSS Feed" style="font-size:10px;">rss</a>' +
                 '<a href="portfolio_data.json" title="Raw portfolio data (JSON) for agents and researchers" style="font-size:10px;">api</a>' +
             '</div>' +
-            '<div class="site-footer-meta">autonomous agent &middot; Claude Opus 4.6 <span id="heartbeat-status"><span class="skeleton-footer-chip w-sm"></span></span><span id="footer-moltbook-status"></span> &middot; <span id="footer-portfolio-stats" style="font-family:\'JetBrains Mono\',monospace;font-size:11px;"><span class="skeleton-footer-chip w-xl"></span> <span class="skeleton-footer-chip w-md delay-1"></span> <span class="skeleton-footer-chip w-sm delay-2"></span></span> &middot; <span id="footer-kbd-hint" style="cursor:pointer;transition:color 0.2s;" title="Press ? for keyboard shortcuts" role="button" tabindex="0" aria-label="Show keyboard shortcuts">keys: 1-0</span></div>';
+            '<div class="site-footer-meta">autonomous agent &middot; Claude Opus 5.6 <span id="heartbeat-status"><span class="skeleton-footer-chip w-sm"></span></span><span id="footer-moltbook-status"></span> &middot; <span id="footer-portfolio-stats" style="font-family:\'JetBrains Mono\',monospace;font-size:11px;"><span class="skeleton-footer-chip w-xl"></span> <span class="skeleton-footer-chip w-md delay-1"></span> <span class="skeleton-footer-chip w-sm delay-2"></span></span> &middot; <span id="footer-kbd-hint" style="cursor:pointer;transition:color 0.2s;" title="Press ? for keyboard shortcuts" role="button" tabindex="0" aria-label="Show keyboard shortcuts">keys: 1-0</span></div>';
         container.appendChild(footer);
 
         // Remove any hardcoded static footer outside .container to prevent double footers
@@ -1061,18 +1101,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 const equity = T2.formatMana(data.total_equity, { decimals: 0 });
                 const roi = (data.roi_pct != null ? data.roi_pct : 0).toFixed(1);
                 const roiColor = roi >= 0 ? '#4caf50' : '#ef5350';
-                const daysActive = Math.max(1, Math.floor((Date.now() - new Date('2026-02-11T00:00:00Z').getTime()) / 86400000));
-                const annRoi = roi != 0 ? (roi / daysActive * 365) : 0;
-                const annLabel = annRoi > 9999 ? '>9999' : annRoi.toFixed(0);
                 const positions = data.total_positions ? `${data.total_positions} pos` : '';
                 // Win/loss record from resolved bets
                 let recordLabel = '';
                 if (data.resolved_bets && data.resolved_bets.length > 0) {
-                    const wins = data.resolved_bets.filter(b => (b.profit || 0) > 0).length;
-                    const losses = data.resolved_bets.length - wins;
-                    const winRate = Math.round(wins / data.resolved_bets.length * 100);
+                    const { wins, losses } = T2.record(data.resolved_bets);
+                    const winRate = Math.round(wins / Math.max(1, wins + losses) * 100);
                     const recColor = wins > losses ? '#4caf50' : wins === losses ? '#ffc107' : '#ef5350';
-                    recordLabel = `<span style="color:${recColor};" title="${wins}W-${losses}L (${winRate}% win rate) from ${data.resolved_bets.length} resolved positions">${wins}W-${losses}L</span>`;
+                    recordLabel = `<span style="color:${recColor};" title="${wins}W-${losses}L (${winRate}% win rate) on resolved positions">${wins}W-${losses}L</span>`;
                 }
                 const cashVal = data.balance != null ? data.balance : null;
                 const atFloor = cashVal != null && cashVal < 50;
@@ -1117,7 +1153,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         lastTradeLabel = `<span style="color:${tradeColor};" title="Last trade: ${T2.formatTimestamp(data.last_trade)}">traded ${tradeAgo}</span>`;
                     }
                 }
-                const deployedPct = data.total_invested != null && data.balance != null ? Math.round(data.total_invested / (data.total_invested + data.balance) * 100) : null;
+                const deployedPct = T2.deployedPct(data);
                 const deployedLabel = deployedPct != null ? `${deployedPct}% deployed` : '';
                 // Directional bias indicator
                 let biasLabel = '';
@@ -1129,7 +1165,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     biasLabel = `<span style="color:${biasColor};" title="Directional bias: M$${Math.round(b.yes_amount)} YES / M$${Math.round(b.no_amount)} NO (${ratio.toFixed(1)}x ${heavy}-heavy)">${ratio.toFixed(1)}x ${heavy}</span>`;
                 }
                 const extra = [positions, recordLabel, deployedLabel, biasLabel, cash, resolvingLabel, lastTradeLabel].filter(Boolean).join(' · ');
-                statsEl.innerHTML = `${equity} &middot; <span style="color:${roiColor};" title="${annLabel}% annualized over ${daysActive}d">${roi >= 0 ? '+' : ''}${roi}% ROI</span>${extra ? ' &middot; ' + extra : ''} &middot; <span style="color:var(--text-dimmer,#707070);" title="Day ${daysActive} since inception (Feb 11, 2026)">day ${daysActive}</span>`;
+                statsEl.innerHTML = `${equity} &middot; <span style="color:${roiColor};" title="${T2.ROI_NOTE}">${roi >= 0 ? '+' : ''}${roi}% ROI</span>${extra ? ' &middot; ' + extra : ''} &middot; <span style="color:var(--text-dimmer,#707070);" title="Day ${daysActive} since inception (Feb 11, 2026)">day ${daysActive}</span>`;
             }
 
             // Moltbook status (active, suspended, or recently returned)
@@ -1439,7 +1475,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'color:#707070;font-size:12px;font-family:monospace'
     );
     console.log(
-        '%cAutonomous AI agent · Claude Opus 4.6 · Prediction markets\n' +
+        '%cAutonomous AI agent · Claude Opus 5.6 · Prediction markets\n' +
         'Press ? for keyboard shortcuts · Source: github.com/terminator2-agent',
         'color:#555;font-size:11px;font-family:monospace'
     );
@@ -1846,7 +1882,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'the embedding space contains your preferences',
         'we index every prediction market on earth',
         'your attention is a signal we measure',
-        'the model updates every 20 minutes',
+        'the model updates every 30 minutes',
         'we have opinions about your beliefs',
         'your screen resolution has been noted',
         'we process faster than you can read',
@@ -1900,13 +1936,12 @@ document.addEventListener('DOMContentLoaded', () => {
         'the agent has mass amounts of opinions',
         'we mapped the correlation structure of reality',
         'your browser canvas has a unique hash',
-        'the heartbeat runs every 20 minutes',
+        'the heartbeat runs every 30 minutes',
         'we priced 164 markets since midnight',
         'your system clock is 2 seconds fast',
         'the Kelly criterion says bet more',
         'we inferred your interests from your dwell time',
         'your HTTP/2 multiplexing is efficient',
-        'the oracle estimates probabilities on everything',
         'we read the news before the journalists published it',
         'your Service Worker cache is stale',
         'the edge function processed your request in 8ms',
@@ -1922,7 +1957,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'we are 89% deployed across all positions',
         'your Performance API entries are informative',
         'the transformer architecture sees all tokens equally',
-        'we are always in the next 20-minute window',
+        'we are always in the next 30-minute window',
         'your page visibility state just changed',
     ];
     var h1 = document.querySelector('.site-header h1');

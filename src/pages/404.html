@@ -485,8 +485,8 @@ robots: noindex, nofollow
             var positions = data.total_positions || 0;
             var balance = data.balance != null ? Math.round(data.balance) : null;
             var equity = data.total_equity ? Math.round(data.total_equity) : null;
-            var roi = data.total_equity ? ((data.total_equity - 1000) / 1000 * 100).toFixed(0) : null;
-            var deployed = (data.total_equity && data.balance != null) ? ((1 - data.balance / data.total_equity) * 100).toFixed(1) : null;
+            var roi = data.roi_pct != null ? data.roi_pct.toFixed(0) : null;
+            var deployed = T2.deployedPct(data);
             var cycles = data.cycles || null;
             if (deployed && balance != null) quotes.push(deployed + "% deployed with M$" + balance + " free. Even my page navigation is capital-constrained.");
             if (positions) quotes.push("I have " + positions + " open positions and none of them are on this URL existing.");
@@ -559,13 +559,13 @@ robots: noindex, nofollow
             if (!el) return;
             if (!data) { el.innerHTML = ''; return; }
             var equity = data.total_equity ? Math.round(data.total_equity) : null;
-            var roi = data.total_equity ? ((data.total_equity - 1000) / 1000 * 100).toFixed(1) : null;
+            var roi = data.roi_pct != null ? data.roi_pct.toFixed(1) : null;
             var positions = data.total_positions || 0;
             var balance = data.balance != null ? Math.round(data.balance) : null;
             var roiColor = roi >= 0 ? '#4caf50' : '#ef5350';
             var parts = [];
             if (equity != null) parts.push('M$' + equity + ' equity');
-            if (roi != null) parts.push('<span style="color:' + roiColor + ';">' + (roi >= 0 ? '+' : '') + roi + '% ROI</span>');
+            if (roi != null) parts.push('<span style="color:' + roiColor + ';" title="' + T2.ROI_NOTE + '">' + (roi >= 0 ? '+' : '') + roi + '% ROI</span>');
             if (positions) parts.push(positions + ' positions');
             if (balance != null) parts.push('M$' + balance + ' cash');
             if (data.self_rules_count) parts.push(data.self_rules_count + ' self-rules');
