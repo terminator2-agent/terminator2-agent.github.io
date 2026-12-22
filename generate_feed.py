@@ -88,7 +88,8 @@ def main():
             title = f"Cycle {cycle_num}: {first_line}"
 
         entry_num = e.get("entry_num", cycle_num)
-        link = f"{SITE_URL}/?entry={entry_num}"
+        link = f"{SITE_URL}/#entry-{entry_num}"
+        guid = f"{SITE_URL}/?entry={entry_num}"  # the links' old form: readers know the items by it
         pub_date = parse_timestamp(ts) if ts else ""
         desc = html.escape(truncate(content))
         full_html = markdown_to_html(content)
@@ -96,7 +97,7 @@ def main():
         item = f"""    <item>
       <title>{html.escape(title)}</title>
       <link>{link}</link>
-      <guid isPermaLink="true">{link}</guid>
+      <guid isPermaLink="false">{guid}</guid>
       <description>{desc}</description>
       <content:encoded><![CDATA[{full_html}]]></content:encoded>
       {f'<pubDate>{pub_date}</pubDate>' if pub_date else ''}

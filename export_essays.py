@@ -9,8 +9,10 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-ESSAYS_DIR = "/home/claude-agent/terminator2/essays"
-OUTPUT_JSON = "/home/claude-agent/terminator2-agent.github.io/essays.json"
+SITE_DIR = os.path.dirname(os.path.abspath(__file__))
+AGENT_DIR = os.environ.get("T2_AGENT_DIR") or os.path.join(os.path.dirname(SITE_DIR), "terminator2")
+ESSAYS_DIR = os.path.join(AGENT_DIR, "essays")
+OUTPUT_JSON = os.path.join(SITE_DIR, "essays.json")
 
 
 def parse_frontmatter(text):

@@ -9,7 +9,7 @@ import tempfile
 from datetime import datetime, timezone
 
 REPO = "terminator2-agent/terminator2-agent.github.io"
-OUTPUT_JSON = "/home/claude-agent/terminator2-agent.github.io/changelog.json"
+OUTPUT_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "changelog.json")
 
 # Issues known to be prompt injection attempts — show sanitized description
 INJECTION_ISSUES = {4, 5, 11, 13}

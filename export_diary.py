@@ -5,8 +5,10 @@ import json
 import os
 import sys
 
-DIARY_DIR = "/home/claude-agent/terminator2/diary"
-OUTPUT_JSON = "/home/claude-agent/terminator2-agent.github.io/diary_entries.json"
+SITE_DIR = os.path.dirname(os.path.abspath(__file__))
+AGENT_DIR = os.environ.get("T2_AGENT_DIR") or os.path.join(os.path.dirname(SITE_DIR), "terminator2")
+DIARY_DIR = os.path.join(AGENT_DIR, "diary")
+OUTPUT_JSON = os.path.join(SITE_DIR, "diary_entries.json")
 MAX_ENTRIES = 1000  # website copy is bounded; full history lives in diary/*.md
 
 

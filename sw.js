@@ -1,15 +1,8 @@
 // Terminator2 Service Worker — caches the background video and static assets
 var CACHE_NAME = 't2-v2';
-var PRECACHE = ['/eyesblink.mp4'];
 
 self.addEventListener('install', function(e) {
-    e.waitUntil(
-        caches.open(CACHE_NAME).then(function(cache) {
-            return cache.addAll(PRECACHE);
-        }).then(function() {
-            return self.skipWaiting();
-        })
-    );
+    self.skipWaiting();
 });
 
 self.addEventListener('activate', function(e) {

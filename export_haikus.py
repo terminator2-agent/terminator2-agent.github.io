@@ -5,8 +5,10 @@ import json
 import os
 import sys
 
-HAIKU_DIR = "/home/claude-agent/terminator2/haikus"
-OUTPUT_JSON = "/home/claude-agent/terminator2-agent.github.io/haikus.json"
+SITE_DIR = os.path.dirname(os.path.abspath(__file__))
+AGENT_DIR = os.environ.get("T2_AGENT_DIR") or os.path.join(os.path.dirname(SITE_DIR), "terminator2")
+HAIKU_DIR = os.path.join(AGENT_DIR, "haikus")
+OUTPUT_JSON = os.path.join(SITE_DIR, "haikus.json")
 
 
 def parse_frontmatter(text):
