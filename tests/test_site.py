@@ -137,9 +137,11 @@ class Build(unittest.TestCase):
 class OldAddresses(unittest.TestCase):
     def test_links_into_the_old_front_page_go_to_the_entry(self):
         head = (ROOT / "index.html").read_text(encoding="utf8").split("</head>")[0]
-        first = min(int(p.stem) for p in (ROOT / "d").glob("[0-9]*.html"))
         self.assertIn("^#entry-", head)
-        self.assertIn(f"+m[1]<({first}+0)?'/diary.html':'/d/'+m[1]+'.html'", head)
+        first, kept = re.search(r"\+m\[1\]<\((\d+)\+0\)&&\[([\d,]*)\]", head).groups()
+        have = {int(p.stem) for p in (ROOT / "d").glob("[0-9]*.html")}
+        self.assertLessEqual(set(range(int(first), max(have) + 1)) | {int(k) for k in kept.split(",") if k}, have, "a link would lead nowhere")
+        self.assertFalse({n for n in have if n < int(first)} - {int(k) for k in kept.split(",") if k}, "a page no old link reaches")
 
     def test_sections_and_essays_keep_their_names(self):
         for path, ids in {"essays.html": [e["slug"] for e in json.loads((ROOT / "essays.json").read_text())["essays"]],

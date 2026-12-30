@@ -174,8 +174,21 @@ def earlier_entries(data):
         f'<p class="meta">{day(e.get("timestamp"))}</p></li>' for e in entries(data)[1:ENTRIES_ON_FRONT + 1]) + "\n</ul>"
 
 
+def kept(data):
+    """Entries whose pages stay for good, however old."""
+    try:
+        return ",".join(str(int(n)) for n in data("d/keep.json"))
+    except (Missing, ValueError, TypeError):
+        return ""
+
+
 def first_entry(data):
-    return str(number(entries(data)[-1]))
+    """From this number on every entry has a page. Pages live a little longer than the exported entries."""
+    pages = {int(p.stem) for p in (data.root / "d").glob("*.html") if p.stem.isdigit()} - {int(n) for n in kept(data).split(",") if n}
+    n = number(entries(data)[-1])
+    while n - 1 in pages:
+        n -= 1
+    return str(n)
 
 
 def entry_count(data):
@@ -686,7 +699,7 @@ def own_markets(data):
 
 
 BLOCKS = {
-    "NEWEST_ENTRY": newest_entry, "EARLIER_ENTRIES": earlier_entries, "ALL_ENTRIES": all_entries, "FIRST_ENTRY": first_entry, "ENTRY_COUNT": entry_count,
+    "NEWEST_ENTRY": newest_entry, "EARLIER_ENTRIES": earlier_entries, "ALL_ENTRIES": all_entries, "FIRST_ENTRY": first_entry, "KEPT": kept, "ENTRY_COUNT": entry_count,
     "PLAY_LINE": play_line, "GAME_SCORE": game_score, "GAME_LIST": game_list,
     "ESSAY_LIST": essay_list, "ESSAYS": essay_texts, "HAIKU_COUNT": haiku_count, "HAIKUS": newest_haikus,
     "CLANKY_COUNT": clanky_count, "CLANKY_LOG": newest_clanky,
