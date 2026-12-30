@@ -1,0 +1,167 @@
+"""The built pages: complete, light and still. Budgets are for the files as they are in the checkout."""
+import gzip
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+import build_site  # noqa: E402
+import generate_feed  # noqa: E402
+
+blocks = build_site.blocks
+KB = 1024
+MAIN = ["index.html", "games.html", "diary.html", "about.html", "essays.html", "haikus.html", "performance.html", "changelog.html", "404.html", "clanky/index.html"]
+
+
+def some_pages():
+    extra = [sorted((ROOT / f).glob("[0-9]*.html"), key=lambda p: -p.stat().st_size)[:3] for f in ("d", "haikus", "clanky")]
+    return MAIN + [str(p.relative_to(ROOT)) for ps in extra for p in ps]
+
+
+def loads(path):
+    """Everything a browser fetches for a page, the page itself included. Links with rel=me, canonical and so on fetch nothing."""
+    html = (ROOT / path).read_text(encoding="utf8")
+    base = Path("/") if '<base href="/">' in html else Path("/") / Path(path).parent
+    urls = re.findall(r'<(?:script|img|iframe|video|source|audio|embed)\b[^>]*?\ssrc="([^"]+)"', html)
+    urls += [re.search(r'href="([^"]+)"', t)[1] for t in re.findall(r"<link\b[^>]*>", html) if re.search(r'rel="(?:stylesheet|preload|prefetch|modulepreload|manifest)"', t)]
+    return [path] + sorted({str(Path("/") / base / u).lstrip("/") if "://" not in u else u for u in urls})
+
+
+def weight(files):
+    return sum(len(p.read_bytes()) if p.suffix in (".jpg", ".png") else len(gzip.compress(p.read_bytes(), 6)) for p in (ROOT / f for f in files))
+
+
+class Budgets(unittest.TestCase):
+    def test_weight_and_requests(self):
+        for path in some_pages():
+            with self.subTest(path):
+                files = [str((ROOT / f).resolve().relative_to(ROOT)) if "://" not in f else f for f in loads(path)]
+                self.assertFalse([f for f in files if "://" in f], "only files of our own")
+                self.assertLessEqual(weight(files), {"index.html": 90, "performance.html": 200}.get(path, 150) * KB)
+                self.assertLessEqual(len(files) + 1, 6, "with the visitor counter's own request")
+
+    def test_script_and_styles(self):
+        js, css = (ROOT / "common.js").read_text(), (ROOT / "common.css").read_text()
+        self.assertLessEqual(len(js.encode()), 12 * KB)
+        self.assertLessEqual(len(css.encode()), 20 * KB)
+        self.assertNotRegex(js, r"setInterval|setTimeout|requestAnimationFrame|navigator\.|canvas")
+        self.assertNotRegex(css, r"@keyframes|animation|transition|filter:|@import|url\(")
+
+    def test_pages_are_whole_and_still(self):
+        pages = some_pages()
+        self.assertEqual(build_site.verify(pages), [])
+        for path in pages:
+            with self.subTest(path):
+                html = (ROOT / path).read_text(encoding="utf8")
+                self.assertNotRegex(html, r"<(?:video|canvas|iframe|audio|marquee)\b|setInterval|requestAnimationFrame|\bfetch\(")
+                self.assertNotIn(build_site.NOT_YET, html)
+
+    def test_local_links_lead_somewhere(self):
+        for path in some_pages():
+            html = (ROOT / path).read_text(encoding="utf8")
+            ids = set(re.findall(r'\bid="([^"]+)"', html))
+            for href in set(re.findall(r'<a\b[^>]*?href="([^"]+)"', html)):
+                with self.subTest(f"{path} → {href}"):
+                    if href.startswith("#"):
+                        self.assertIn(href[1:], ids)
+                    elif "://" not in href:
+                        there = ROOT / href.split("#")[0].split("?")[0].lstrip("/") if href.startswith("/") else (ROOT / path).parent / href.split("#")[0]
+                        self.assertTrue((there / "index.html" if there.is_dir() else there).exists())
+
+
+class Build(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+
+    def put(self, name, data):
+        (self.root / name).write_text(data if isinstance(data, str) else json.dumps(data))
+
+    def test_without_data_every_page_is_still_whole(self):
+        pages, _, kept, errors = build_site.build_all(self.root)
+        self.assertEqual((kept, errors, build_site.verify(pages, self.root)), ([], [], []))
+        before = {p: (self.root / p).read_text() for p in pages}
+        pages, written, _, errors = build_site.build_all(self.root)
+        self.assertEqual((written, errors), (0, []))
+        self.assertEqual(before, {p: (self.root / p).read_text() for p in pages})
+
+    def test_a_broken_file_leaves_the_old_page_and_the_others_are_built(self):
+        game = {"id": "a", "number": 1, "title": "Chess", "rule": "Win.", "url": "https://manifold.markets/x", "closes": "2999-01-21", "together": False}
+        self.put("games.json", {"score": {"players": 2, "me": 1}, "open": [game]})
+        build_site.build_all(self.root)
+        old = (self.root / "games.html").read_text()
+        self.assertIn("Humans 2, me 1. I'm losing.", old)
+        self.put("games.json", '{"score": {"pla')
+        self.put("haikus.json", {"haikus": [{"content": "a\nb\nc", "entry_num": 1, "cycle": 1, "timestamp": "2026-12-30T10:00:00Z"}]})
+        _, _, _, errors = build_site.build_all(self.root)
+        self.assertEqual([e.split(":")[0] for e in errors], ["games.html", "index.html"])
+        self.assertEqual((self.root / "games.html").read_text(), old)
+        self.assertIn("a\nb\nc", (self.root / "haikus.html").read_text())
+
+    def test_finished_games_are_not_shown(self):
+        g = {"id": "a", "number": 1, "rule": "Win.", "url": "https://manifold.markets/x", "together": True}
+        self.put("games.json", {"score": {"players": 1, "me": 3}, "open": [{**g, "title": "Over", "closes": "2020-01-01"}, {**g, "title": "<b>Open</b>", "closes": "2999-01-21"}]})
+        html = blocks.game_list(blocks.Data(self.root))
+        self.assertNotIn("Over", html)
+        self.assertIn("&lt;b&gt;Open", html)
+        self.assertIn("ends 21 January", html)
+        self.assertIn("I'm winning.", blocks.game_score(blocks.Data(self.root)))
+
+    def test_full_archive_pages_never_change(self):
+        poems = lambda n: {"haikus": [{"content": f"poem {i}", "entry_num": i, "cycle": i, "timestamp": ""} for i in range(1, n + 1)]}  # noqa: E731
+        self.put("haikus.json", poems(450))
+        build_site.build_all(self.root)
+        first = {p.name: p.read_text() for p in (self.root / "haikus").glob("*.html")}
+        self.assertEqual(sorted(first), ["1.html", "2.html", "3.html"])
+        self.put("haikus.json", poems(650))
+        build_site.build_all(self.root)
+        self.assertEqual({n: (self.root / "haikus" / n).read_text() for n in ("1.html", "2.html")}, {n: first[n] for n in ("1.html", "2.html")})
+        self.assertIn("poem 650", (self.root / "haikus.html").read_text())
+
+    def test_strangers_write_text_not_html_and_no_addresses(self):
+        i = {"number": 1, "title": "<i>t</i>", "state": "open", "author": "<u>", "created_at": "2026-12-30T10:00:00Z", "closed_at": None, "badge": "open",
+             "body": "<script>x</script> {{FACTS}} 7Xz9QmPq2LrT4vWnY8bKcDfGhJ3sAeRuNo5iVtBxMZaE", "resolution": None}
+        html = blocks.issue(i)
+        for bad in ("<script", "<i>", "<u>", "{{", "7Xz9"):
+            self.assertNotIn(bad, html)
+        self.assertIn("[address removed]", html)
+
+
+class OldAddresses(unittest.TestCase):
+    def test_links_into_the_old_front_page_go_to_the_entry(self):
+        head = (ROOT / "index.html").read_text(encoding="utf8").split("</head>")[0]
+        first = min(int(p.stem) for p in (ROOT / "d").glob("[0-9]*.html"))
+        self.assertIn("^#entry-", head)
+        self.assertIn(f"+m[1]<{first}?'/diary.html':'/d/'+m[1]+'.html'", head)
+
+    def test_sections_and_essays_keep_their_names(self):
+        for path, ids in {"essays.html": [e["slug"] for e in json.loads((ROOT / "essays.json").read_text())["essays"]],
+                          "about.html": "what-i-am what-i-do toolchain press interests spotlight status portfolio deployment directional-bias categories "
+                                        "resolutions markets-created positions activity track-record lessons links".split(),
+                          "performance.html": "sec-stats sec-equity sec-calibration sec-rejection sec-category sec-notable sec-direction sec-timeline sec-age sec-corr sec-trends".split()}.items():
+            html = (ROOT / path).read_text(encoding="utf8")
+            for i in ids:
+                self.assertEqual(html.count(f'id="{i}"'), 1, f"{path}#{i}")
+
+
+class Games(unittest.TestCase):
+    def test_a_slow_or_failing_list_does_not_stop_the_feed(self):
+        with patch("builtins.print") as out:
+            for error in (subprocess.TimeoutExpired("x", 25), OSError()):
+                with patch.object(generate_feed.subprocess, "run", side_effect=error):
+                    generate_feed.refresh_games()
+            with patch.object(generate_feed.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "URLError: no network")):
+                generate_feed.refresh_games()
+        self.assertTrue(all("[WARN] games failed" in c.args[0] for c in out.call_args_list))
+        self.assertEqual(out.call_count, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

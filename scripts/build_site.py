@@ -106,7 +106,7 @@ def problems(html):
     """What is wrong with a finished page; an empty list if nothing is."""
     out = []
     links = re.search(r"<nav[^>]*>(.*?)</nav>", html, re.S)
-    if not html.startswith("<!DOCTYPE html>") or not html.endswith("</html>\n"):
+    if not html.startswith("<!DOCTYPE html>") or not re.search(r"</html>\n(<!-- \w+ -->\n)?$", html):
         out.append("not a whole page")
     if re.search(r"\{\{[A-Z_]+\}\}", html):
         out.append("a block is not filled in")

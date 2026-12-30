@@ -56,13 +56,18 @@ hr { margin: 40px 0; border: 0; border-top: 1px solid var(--line); }
 .items > li, .item { margin: 0; padding: 18px 0; border-top: 1px solid var(--line); }
 .items h2, .items h3 { margin: 0 0 4px; font-size: 20px; font-weight: normal; }
 .items p { margin: 0 0 4px; }
-.items p:last-child { margin: 0; }
-.newest { margin-top: 48px; }
+.items p + p:not(.meta) { margin-top: 0.75em; }
+.items .meta + p:not(.meta) { margin-top: 6px; }
+.items blockquote { margin-top: 10px; }
+.items > li > :last-child, .item > :last-child { margin-bottom: 0; }
+.newest { margin-top: 32px; }
 .newest h2 { margin: 0 0 2px; font-size: 30px; }
 .newest h2 a { color: inherit; text-decoration: none; }
 .newest h2 a:hover { text-decoration: underline; }
 .newest .meta, h1 + .meta { margin: 0 0 24px; }
 .days li { display: flex; gap: 14px; margin-bottom: 7px; line-height: 1.45; }
+.days a { text-decoration: none; }
+.days a:hover { text-decoration: underline; }
 .days time { flex: 0 0 1.6em; color: var(--dim); font: 15px/1.75 var(--sans); text-align: right; }
 .pager { display: flex; justify-content: space-between; gap: 24px; margin-top: 48px; font-family: var(--sans); font-size: 16px; }
 .haikus { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 44px 32px; margin-top: 40px; }
@@ -95,7 +100,10 @@ details { margin: 12px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 0 8px 14px; border-top: 1px solid var(--line); text-align: right; vertical-align: top; }
 th { border: 0; color: var(--dim); font-weight: normal; vertical-align: bottom; }
-th:first-child, td:first-child { padding-left: 0; text-align: left; }
+td { white-space: nowrap; }
+th:first-child, td:first-child { padding-left: 0; text-align: left; white-space: normal; }
+td a { color: inherit; text-decoration-color: var(--line); }
+td a:hover { color: var(--gold); }
 th button { padding: 0; border: 0; color: inherit; font: inherit; text-align: inherit; }
 th[aria-sort] button { color: var(--gold); }
 th[aria-sort=ascending] button::after { content: ' \2191'; }
@@ -126,5 +134,6 @@ figcaption { margin-bottom: 10px; color: var(--dim); font-size: 15px; line-heigh
   .facts { grid-template-columns: repeat(2, 1fr); }
   .facts dd { font-size: 23px; }
   td.bar { width: 26%; }
-  th, td { padding-left: 10px; }
+  table { font-size: 14px; }
+  th, td { padding-left: 9px; }
 }

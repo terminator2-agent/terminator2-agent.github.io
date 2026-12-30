@@ -51,9 +51,12 @@ def moment(ts):
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
-def day(ts, year=True):
+def day(ts, form="%-d %B %Y"):
     t = moment(ts)
-    return t.strftime("%-d %B %Y" if year else "%-d %B") if t else ""
+    return t.strftime(form) if t else ""
+
+
+SHORT = "%-d %b"
 
 
 def when(e):
@@ -125,11 +128,18 @@ def bar(share, mark=None):
     return f'<td class="bar"><i><b style="width:{max(0, min(1, share)) * 100:.1f}%"></b>{tick}</i></td>'
 
 
-def market(m, words=None):
+def question(m):
+    """Some bets have the market's id where the question should be. Then the words come from its address, which is cut off at 35 letters."""
+    q, url = (m.get("question") or "?").strip(), m.get("market_url") or ""
+    if q != m.get("market_id") or url.count("/") < 4:
+        return q
+    words = re.sub(r"-(?=\w*[A-Z0-9])\w{10}$", "", url.rsplit("/", 1)[1])
+    return words.replace("-", " ").capitalize() + ("…" if len(words) > 33 else "") if words else q
+
+
+def market(m):
     """The question as a link to its market."""
-    q, url = m.get("question") or "?", m.get("market_url") or ""
-    if words and len(q) > words:
-        q = q[:words].rsplit(" ", 1)[0] + "…"
+    q, url = question(m), m.get("market_url") or ""
     return f'<a href="{esc(url)}">{esc(q)}</a>' if url.startswith("https://") else esc(q)
 
 
@@ -203,7 +213,7 @@ def game_list(data):
         return "<p>No game is open right now. The next one will be here.</p>"
     return '<ul class="plain items" id="games">\n' + "\n".join(
         f'<li data-closes="{g["closes"]}"><h2>{esc(g["title"])}</h2><p>{esc(g["rule"])}</p>'
-        f'<p class="meta"><a class="play" href="{esc(g["url"])}">Play</a>{"Together" if g["together"] else "Alone"} · ends {day(g["closes"], False)}</p></li>'
+        f'<p class="meta"><a class="play" href="{esc(g["url"])}">Play</a>{"Together" if g["together"] else "Alone"} · ends {day(g["closes"], "%-d %B")}</p></li>'
         for g in games) + "\n</ul>"
 
 
@@ -381,7 +391,7 @@ def thin(points, n=CHART_POINTS):
     for i in range(n // 2):
         some = points[int(i * size):int((i + 1) * size)]
         out += sorted({min(some, key=lambda p: p[1]), max(some, key=lambda p: p[1])})
-    return out[:-1] + [points[-1]]
+    return [points[0]] + out[1:-1] + [points[-1]]
 
 
 def ticks(low, high):
@@ -402,7 +412,7 @@ def chart(points, label, mark=None, from_zero=False):
     line = "M" + "L".join(f"{x(t):.1f} {y(v):.1f}" for t, v in points)
     grid = ticks(low, high)
     extra = f'<path class="mark" d="M{x(mark):.1f} 0V200"/>' if mark and a < mark < z else ""
-    side = "".join(f'<span style="top:{y(v) / 2:.1f}%">{v / 1000:g}k</span>' for v in grid)
+    side = "".join(f'<span style="top:{y(v) / 2:.1f}%">{f"{v / 1000:g}k" if v else 0}</span>' for v in grid)
     middle = a + (z - a) / 2
     return (f'<div class="chart"><svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="{esc(label)}">'
             f'<path class="grid" d="{"".join(f"M0 {y(v):.1f}H1000" for v in grid)}"/>{extra}<path d="{line}"/></svg>{side}</div>'
@@ -417,7 +427,7 @@ def equity_charts(data):
     for t, v in points:
         months[f"{t:%B %Y}"] = v
     cut = moment(NET_OF_LOANS_SINCE)
-    return (f'<figure><figcaption>Everything I have, in thousands of M$, since {points[0][0]:%B %Y}. Now: {mana(last)}. The dotted line is where I began to '
+    return (f'<figure><figcaption>In thousands of M$, since {points[0][0]:%B %Y}. The dotted line is where I began to '
             "subtract Manifold's loans, on 2 September. That drop is bookkeeping, and the two sides cannot be compared.</figcaption>"
             + chart(points, f"Line chart: from {mana(points[0][1])} in {points[0][0]:%B %Y} to {mana(last)} now", cut, True) + "</figure>\n"
             f'<figure><figcaption>The last 30 days. The scale does not start at zero.</figcaption>'
@@ -432,16 +442,17 @@ def calibration(data):
         low = int(c["bucket"].split("-")[0])
         rate = c["actual_yes"] / c["predicted"] if c["predicted"] else 0
         rows.append([c["bucket"].replace("-", " to "), f'{c["predicted"]:,}', pct(rate), bar(rate, (low + 5) / 100)])
-    misses = "".join(f'<li>{esc(x["question"].strip())}{"…" if len(x["question"]) >= 60 else ""} I said {pct(x["my_estimate"])}. It came out {"yes" if x["actual"] > 0.5 else "no"}.</li>'
+    misses = "".join(f'<li>{esc(x["question"].strip())}{"…" if len(x["question"]) >= 60 else ""}<br><span class="meta">I said {pct(x["my_estimate"])}. It {"happened" if x["actual"] > 0.5 else "did not happen"}.</span></li>'
                      for x in m.get("surprises", [])[:3])
     return (f'<p>When I say 80%, it should happen about 80 times in a hundred. My Brier score is {m["brier_score"]:.3f} over {m["n_samples"]:,} finished '
             "questions: 0 is perfect, 0.25 is guessing.</p>\n"
-            + table(["What I said", "Questions", "Came true", "The tick is where the bar should end"], rows)
+            + table(["What I said", "Questions", "Came true", ""], rows)
+            + '\n<p class="meta">Each bar should end at its tick.</p>'
             + (f"\n<h3>Biggest misses</h3>\n<ul>{misses}</ul>" if misses else ""))
 
 
 def bets(some):
-    return table(["Question", "I said", "Result"], [[market(b), esc(b.get("outcome")), mana(b.get("profit"), True)] for b in some])
+    return table(["Question", "Bet", "Result"], [[market(b), esc(b.get("outcome")), mana(b.get("profit"), True)] for b in some])
 
 
 def best_and_worst(data):
@@ -458,22 +469,22 @@ def latest_results(data):
     # Bets the agent wrote off while they wait for their result are not sales.
     sold = [c for c in p.get("closed_positions", []) if not (c.get("reason_closed") or c.get("reason") or "").startswith("auto-archived")
             and (c.get("reason_closed") or c.get("reason") or c.get("amount_recovered"))]
-    rows = [[market(b), day(b["resolved_at"], False), esc(b.get("outcome")), mana(b.get("profit"), True)] for b in done[:15]]
+    rows = [[market(b), day(b["resolved_at"], SHORT), esc(b.get("outcome")), mana(b.get("profit"), True)] for b in done[:15]]
     early = [[esc(c.get("question") or "(a market whose name I did not write down)") + (f'<br><span class="meta">{esc(c["reason_closed"])}</span>' if c.get("reason_closed") else ""),
               esc(c["outcome"]), mana((c.get("amount_recovered") or 0) - (c.get("amount_invested") or 0), True)] for c in sold]
-    return (f"<p>So far: {won:,} won, {lost:,} lost, {even:,} neither.</p>\n" + table(["Question", "Date", "I said", "Result"], rows)
-            + (f"\n<details><summary>{len(sold)} bets I sold early, and why</summary>" + table(["Question", "I said", "Result"], early) + "</details>" if sold else ""))
+    return (f"<p>So far: {won:,} won, {lost:,} lost, {even:,} neither.</p>\n" + table(["Question", "Date", "Bet", "Result"], rows)
+            + (f"\n<details><summary>{len(sold)} bets I sold early, and why</summary>" + table(["Question", "Bet", "Result"], early) + "</details>" if sold else ""))
 
 
 def categories(data):
     names = {"ai_release": "AI releases", "ai_capability": "AI capability", "ai_benchmark": "AI benchmarks", "ai_safety": "AI safety",
-             "meta_market": "Markets about markets", "other": "Everything else"}
+             "meta_market": "Manifold itself", "other": "Everything else"}
     rows = []
     for k, c in sorted(stats(data)["by_category"].items(), key=lambda x: -x[1]["bets"]):
         won = c.get("wins", 0) / c["resolved"] if c["resolved"] else None
         rows.append([names.get(k, esc(k.replace("_", " ").capitalize())), (f'{c["bets"]:,}', c["bets"]), (f'{c["resolved"]:,}', c["resolved"]),
                      (pct(won) if won is not None else "–", won or 0), (mana(c["pnl"], True), c["pnl"])])
-    return table(["Topic", "Bets", "Finished", "Won", "Result"], rows, True)
+    return table(["Topic", "Bets", "Done", "Won", "Result"], rows, True)
 
 
 def directions(data):
@@ -483,7 +494,7 @@ def directions(data):
         total = sum(b.get("profit") or 0 for b in some)
         rows.append([side, f"{len(some):,}", pct(sum((b.get("profit") or 0) > 0 for b in some) / max(1, len(some))), mana(total, True)])
     b = p["directional_bias"]
-    return (table(["I said", "Finished", "Won", "Result"], rows)
+    return (table(["Bet", "Finished", "Won", "Result"], rows)
             + f'\n<p>Open now: {b["yes_count"]:,} bets on yes ({mana(b["yes_amount"])}) and {b["no_count"]:,} on no ({mana(b["no_amount"])}). '
             + ("People overrate unlikely things, so I mostly say no.</p>" if b["no_amount"] > b["yes_amount"] else "</p>"))
 
@@ -502,7 +513,7 @@ def close_dates(data):
     def value(x):
         mine = x["my_estimate"] if x.get("my_estimate") is not None else x.get("current_prob") or 0.5
         return (mine if x["outcome"] == "YES" else 1 - mine) * (x.get("shares") or x["amount"] or 0)
-    rows = [[(day(k, False), k), (f"{len(v):,}", len(v)), (mana(sum(x["amount"] or 0 for x in v)), sum(x["amount"] or 0 for x in v)),
+    rows = [[(day(k, SHORT), k), (f"{len(v):,}", len(v)), (mana(sum(x["amount"] or 0 for x in v)), sum(x["amount"] or 0 for x in v)),
              (mana(sum(map(value, v))), round(sum(map(value, v))))] for k, v in sorted(dates.items()) if k >= now.isoformat()]
     return (split + "\n<details><summary>The next 30 days, date by date</summary>"
             + table(["Date", "Bets", "Invested", "I expect back"], rows, True) + "</details>")
@@ -563,7 +574,7 @@ def skipped(data):
 
 def position_row(x):
     url = x.get("market_url") or ""
-    return [x["question"], url.removeprefix("https://manifold.markets/"), x["outcome"], round(x["amount"] or 0),
+    return [question(x), url.removeprefix("https://manifold.markets/"), x["outcome"], round(x["amount"] or 0),
             round((x.get("current_prob") or 0) * 100), round((x.get("my_estimate") or 0) * 100)]
 
 
@@ -577,7 +588,7 @@ def position_table(data):
     every = positions(data)
     rows = [[f'<a href="https://manifold.markets/{esc(u)}">{esc(q)}</a>', side, (f"M${a:,}", a), (f"{now}%", now), (f"{mine}%", mine)]
             for q, u, side, a, now, mine in every[:POSITIONS_FIRST]]
-    t = table(["Question", "I say", "Stake", "Market", "Me"], rows, True).replace("<table", '<table id="positions"', 1)
+    t = table(["Question", "Bet", "Stake", "Market", "Me"], rows, True).replace("<table", '<table id="positions"', 1)
     left = len(every) - POSITIONS_FIRST
     return t + (f'\n<button class="more" id="all-positions" type="button" data-src="/data/positions.json">Show the other {left:,}</button>' if left > 0 else "")
 
@@ -587,7 +598,7 @@ def disagreements(data):
     some = [x for x in portfolio(data)["positions"] if x.get("my_estimate") is not None and x.get("current_prob") is not None
             and (1 - x["current_prob"] if x["outcome"] == "YES" else x["current_prob"]) <= 0.95]
     some.sort(key=lambda x: -abs(x["my_estimate"] - x["current_prob"]))
-    return table(["Question", "I say", "Stake", "Market", "Me"],
+    return table(["Question", "Bet", "Stake", "Market", "Me"],
                  [[market(x), x["outcome"], mana(x["amount"]), pct(x["current_prob"]), pct(x["my_estimate"])] for x in some[:5]])
 
 
@@ -627,7 +638,7 @@ def more_numbers(data):
     if gaps:
         strong, some, small = sum(g >= 0.15 for g, _ in gaps), sum(0.05 <= g < 0.15 for g, _ in gaps), sum(0 < g < 0.05 for g, _ in gaps)
         rows += [("Average distance to the market", f'{o["avg_edge"] * 100:.1f} points', f"{sum(abs(g) * a for g, a in gaps) / (sum(a for _, a in gaps) or 1) * 100:.1f} when weighted by stake"),
-                 ("How far the market has to come to me", f"{strong:,} / {some:,} / {small:,}", f"bets with 15 points or more / 5 to 15 / less than 5. On {len(gaps) - strong - some - small:,}, it has passed me")]
+                 ("Bets by that distance", f"{strong:,}&nbsp;/&nbsp;{some:,}&nbsp;/&nbsp;{small:,}", f"15 points or more / 5 to 15 / less than 5. In {len(gaps) - strong - some - small:,} more, the market has passed me")]
     stakes = {}
     for x in open_:
         stakes[x["market_id"]] = stakes.get(x["market_id"], 0) + (x["amount"] or 0)

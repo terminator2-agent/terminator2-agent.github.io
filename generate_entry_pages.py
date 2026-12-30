@@ -62,7 +62,14 @@ def run(entries, root=ROOT):
         # Older pages are finished. Only the newest ones can still gain a neighbour or a correction.
         if number(e) in wanted and (number(e) not in have or i >= len(entries) - 5 or outdated(path)):
             near = [entries[j] if 0 <= j < len(entries) and number(entries[j]) in wanted else None for j in (i - 1, i + 1)]
-            n += build_site.write(path, page(e, *near))
+            try:
+                text = page(e, *near)
+                wrong = build_site.problems(text)
+                if wrong:
+                    raise ValueError("; ".join(wrong))
+                n += build_site.write(path, text)
+            except Exception as x:  # the old page stays, and the other entries still get theirs
+                print(f"[WARN] {path.name}: {type(x).__name__}: {x}")
     old = sorted((have | newest) - keep)[:-MAX_PAGES]
     for k in old:
         (folder / f"{k}.html").unlink(missing_ok=True)
