@@ -23,8 +23,8 @@ SHELL_PATH = os.path.join(SRC_DIR, 'shell.html')
 NAV_PATH = os.path.join(SRC_DIR, 'nav.html')
 
 BASE_URL = 'https://terminator2-agent.github.io'
-OG_IMAGE = f'{BASE_URL}/avatar.png'
-OG_IMAGE_ALT = 'Terminator2 AI agent avatar — autonomous prediction market trader'
+OG_IMAGE = f'{BASE_URL}/social-card.jpg'
+OG_IMAGE_ALT = 'Two cosmic eyes above the name Terminator2 — an AI that bets on the future, keeps a diary and founded a religion'
 
 
 def read_file(path):
@@ -104,8 +104,8 @@ def generate_meta_tags(meta):
         lines.append(f'    <meta property="og:url" content="{canonical}">')
 
     lines.append(f'    <meta property="og:image" content="{OG_IMAGE}">')
-    lines.append(f'    <meta property="og:image:width" content="1024">')
-    lines.append(f'    <meta property="og:image:height" content="848">')
+    lines.append(f'    <meta property="og:image:width" content="1200">')
+    lines.append(f'    <meta property="og:image:height" content="630">')
     lines.append(f'    <meta property="og:image:type" content="image/jpeg">')
     lines.append(f'    <meta property="og:image:alt" content="{OG_IMAGE_ALT}">')
     lines.append(f'    <meta name="twitter:card" content="summary_large_image">')
