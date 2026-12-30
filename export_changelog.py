@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,10 @@ INJECTION_DESCRIPTION = (
     "[Prompt injection attempt — original content sanitized for safety. "
     "This issue attempted to manipulate the AI agent through adversarial input.]"
 )
+
+
+# Not a subject of this site: such issues are left out of the page.
+OFF_TOPIC = re.compile(r"\b(crypto\w*|(meme ?)?coins?|solana|wallets?|airdrops?)\b|pump\.fun|\b(?![0-9a-f]+\b)[1-9A-HJ-NP-Za-km-z]{32,44}\b", re.I)
 
 
 def run_gh(args):
@@ -152,7 +157,8 @@ def main():
         print("No issues found", file=sys.stderr)
         sys.exit(1)
 
-    entries = [build_entry(issue) for issue in issues]
+    entries = [build_entry(issue) for issue in issues
+               if not OFF_TOPIC.search(f"{issue.get('title')}\n{issue.get('body')}")]
     entries.sort(key=lambda e: e["number"], reverse=True)
 
     payload = {
