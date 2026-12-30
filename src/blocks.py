@@ -249,7 +249,7 @@ def essay_texts(data):
 
 
 def haiku(h):
-    lines = "\n".join(x.strip() for x in h["content"].split("\n") if x.strip())
+    lines = "\n".join(re.sub(r" ([—–-])$", "\u00a0\\1", x.strip()) for x in h["content"].split("\n") if x.strip())  # no dash on a line of its own
     name = f'{esc(title(h))}<br>' if h.get("name") else ""
     return f'<div><p>{inline(esc(lines))}</p><p class="meta">{name}{day(h.get("timestamp"))}</p></div>'
 
