@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate RSS feed from diary_entries.json."""
+"""Generate RSS feed from diary_entries.json, then the page of every entry and the list of open games."""
 import json
 import html
+import subprocess
+import sys
 
-import generate_entry_pages
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -69,6 +70,16 @@ def markdown_to_html(text):
     out = re.sub(r'(?<!href=")(https?://[^\s<)"]+)', r'<a href="\1">\1</a>', out)
     return out
 
+def refresh_games(seconds=25):
+    """games.json asks Manifold. In a process of its own, so that a slow network can be cut off."""
+    script = Path(__file__).resolve().parent / "generate_games.py"
+    try:
+        r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=seconds)
+        print(r.stdout.strip() if r.returncode == 0 else f"[WARN] games failed: {(r.stderr.strip().splitlines() or ['?'])[-1]}")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"[WARN] games failed: {type(e).__name__}")
+
+
 def main():
     src = Path(__file__).parent / "diary_entries.json"
     data = json.loads(src.read_text())
@@ -121,10 +132,13 @@ def main():
     out = Path(__file__).parent / "feed.xml"
     out.write_text(feed)
 
+    # The feed is out already: whatever goes wrong below is said, and the old files stay.
     try:
+        import generate_entry_pages
         generate_entry_pages.main()
-    except Exception as e:                       # the feed is out already; say it and go on
+    except Exception as e:
         print(f"[WARN] entry pages failed: {type(e).__name__}: {e}")
+    refresh_games()
 
     # Validate: correct item count and freshness
     warnings = []
