@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import generate_entry_pages as g
@@ -33,6 +34,14 @@ class Pages(unittest.TestCase):
         g.run(entries(10, 31), self.root)
         left = sorted(int(p.stem) for p in (self.root / "d").glob("*.html"))
         self.assertEqual(left, [1] + list(range(11, 31)))
+
+    def test_a_new_frame_reaches_the_pages_in_portions(self):
+        g.run(entries(1, 31), self.root)
+        with patch.object(g, "stamp", lambda: "<!-- new -->\n"):
+            self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (15, 0))   # the newest five are always written
+            self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (10, 0))
+            self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (5, 0))
+            self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (0, 0))
 
     def test_text_from_strangers_stays_text(self):
         e = {"entry_num": "5", "name": "<b>x</b>", "content": "<script>alert(1)</script> **bold** [a](https://b.c/d) [z](javascript:1)"}

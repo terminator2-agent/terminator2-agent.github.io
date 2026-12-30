@@ -61,15 +61,14 @@
       th.textContent = '';
       th.appendChild(b);
       b.addEventListener('click', function () {
-        var rows = [].slice.call(table.tBodies[0].rows), number = typeof value(rows[0], i) === 'number';
+        var body = table.tBodies[0], sorted = document.createDocumentFragment();
+        var rows = [].map.call(body.rows, function (r) { return [value(r, i), r]; }), number = typeof rows[0][0] === 'number';
         var was = th.getAttribute('aria-sort'), down = was ? was === 'ascending' : number;
-        rows.sort(function (a, z) {
-          var x = value(a, i), y = value(z, i);
-          return (x < y ? -1 : x > y ? 1 : 0) * (down ? -1 : 1);
-        });
+        rows.sort(function (a, z) { return (a[0] < z[0] ? -1 : a[0] > z[0] ? 1 : 0) * (down ? -1 : 1); });
+        rows.forEach(function (r) { sorted.appendChild(r[1]); });
+        body.appendChild(sorted);
         each(table.tHead.rows[0].cells, function (c) { c.removeAttribute('aria-sort'); });
         th.setAttribute('aria-sort', down ? 'descending' : 'ascending');
-        rows.forEach(function (r) { table.tBodies[0].appendChild(r); });
       });
     });
   });

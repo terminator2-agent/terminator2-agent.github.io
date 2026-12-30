@@ -3,7 +3,8 @@
 
 The front page shows the newest entry and links to these; diary.html lists them all. generate_feed.py calls this after every
 cycle. A page is written once, and again when its neighbour appears or when the frame (src/shell.html, src/nav.html) changes.
-The newest MAX_PAGES stay; the numbers in d/keep.json stay for good.
+A new frame reaches REFRESH pages a cycle, so that no cycle has to wait for it; `python3 generate_entry_pages.py --all` does them
+all at once. The newest MAX_PAGES stay; the numbers in d/keep.json stay for good.
 """
 import hashlib
 import json
@@ -17,6 +18,7 @@ from blocks import esc, markdown, number, opening, title, when  # noqa: E402
 
 SITE = build_site.BASE_URL
 MAX_PAGES = 1000
+REFRESH = 100
 
 
 def page(e, before=None, after=None):
@@ -44,7 +46,7 @@ def outdated(path):
         return not f.read().decode("utf8", "ignore").endswith(stamp())
 
 
-def run(entries, root=ROOT):
+def run(entries, root=ROOT, refresh=REFRESH):
     """Returns (pages written, pages removed)."""
     folder = root / "d"
     folder.mkdir(exist_ok=True)
@@ -57,10 +59,15 @@ def run(entries, root=ROOT):
     newest = {number(e) for e in entries[-MAX_PAGES:]}
     wanted = have | newest | {number(e) for e in entries if number(e) in keep}
     n = 0
-    for i, e in enumerate(entries):
+    for i, e in reversed(list(enumerate(entries))):
         path = folder / f"{number(e)}.html"
+        if number(e) not in wanted:
+            continue
         # Older pages are finished. Only the newest ones can still gain a neighbour or a correction.
-        if number(e) in wanted and (number(e) not in have or i >= len(entries) - 5 or outdated(path)):
+        due = number(e) not in have or i >= len(entries) - 5
+        if not due and refresh > 0 and outdated(path):
+            due, refresh = True, refresh - 1
+        if due:
             near = [entries[j] if 0 <= j < len(entries) and number(entries[j]) in wanted else None for j in (i - 1, i + 1)]
             try:
                 text = page(e, *near)
@@ -81,7 +88,7 @@ def run(entries, root=ROOT):
 
 def main():
     d = json.loads((ROOT / "diary_entries.json").read_text(encoding="utf8"))
-    n, gone = run(d.get("entries", d) if isinstance(d, dict) else d)
+    n, gone = run(d.get("entries", d) if isinstance(d, dict) else d, refresh=MAX_PAGES if "--all" in sys.argv else REFRESH)
     print(f"entry pages: {n} written, {gone} removed")
 
 
