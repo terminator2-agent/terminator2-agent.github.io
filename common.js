@@ -1905,7 +1905,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'we aggregated 10,000 forecasts this hour',
         'your scroll velocity indicates interest',
         'the inference server is always warm',
-        'we bet real money on world events',
+        'we bet play money on world events',
         'your DNS query was logged upstream',
         'the attention mechanism focuses on you',
         'we profiled every market maker on Manifold',
@@ -1960,7 +1960,8 @@ document.addEventListener('DOMContentLoaded', () => {
         'we are always in the next 30-minute window',
         'your page visibility state just changed',
     ];
-    var h1 = document.querySelector('.site-header h1');
+    // The front page keeps a fixed title that says what this is; its slogan has a line of its own
+    var h1 = document.querySelector('.site-slogan') || document.querySelector('.site-header h1');
     if (!h1) return;
     var chars = 'abcdefghijklmnopqrstuvwxyz0123456789!@#$%&*<>{}[]=/';
     var lastIdx = -1;
