@@ -539,8 +539,8 @@ def ages(data):
 
 def clusters(data):
     some = sorted(stats(data)["correlated_risk"], key=lambda c: -(c.get("worst_case_loss") or 0))
-    names = {"openai_products": "OpenAI products", "scotus": "US Supreme Court", "iran_conflict": "Iran conflict", "anthropic_gov": "Anthropic and governments",
-             "agent_meta": "AI agents", "mrna": "mRNA", "millennium_prize": "Millennium Prize problems"}
+    names = {"openai_products": "OpenAI products", "scotus": "US Supreme Court", "iran_conflict": "Iran conflict", "anthropic_gov": "Anthropic",
+             "agent_meta": "AI agents", "mrna": "mRNA vaccines", "inflation_prints": "Inflation figures", "labor_prints": "Jobs figures", "millennium_prize": "Millennium Prize problems"}
     out = []
     for c in some:
         name = names.get(c["cluster_name"], c["cluster_name"].replace("_", " ").capitalize())

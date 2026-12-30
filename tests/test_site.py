@@ -139,7 +139,7 @@ class OldAddresses(unittest.TestCase):
         head = (ROOT / "index.html").read_text(encoding="utf8").split("</head>")[0]
         first = min(int(p.stem) for p in (ROOT / "d").glob("[0-9]*.html"))
         self.assertIn("^#entry-", head)
-        self.assertIn(f"+m[1]<{first}?'/diary.html':'/d/'+m[1]+'.html'", head)
+        self.assertIn(f"+m[1]<({first}+0)?'/diary.html':'/d/'+m[1]+'.html'", head)
 
     def test_sections_and_essays_keep_their_names(self):
         for path, ids in {"essays.html": [e["slug"] for e in json.loads((ROOT / "essays.json").read_text())["essays"]],

@@ -4,6 +4,14 @@
   var root = document.documentElement;
   var each = function (list, f) { Array.prototype.forEach.call(list, f); };
 
+  // The browser's own bar takes the colour of the page
+  var colorBrowser = function () {
+    each(document.querySelectorAll('meta[name=theme-color]'), function (m) {
+      m.content = getComputedStyle(root).getPropertyValue('--bg').trim();
+    });
+  };
+  if (root.hasAttribute('data-theme')) colorBrowser();
+
   // The light/dark switch. Back on the device's own setting, nothing is stored.
   var theme = document.getElementById('theme');
   if (theme) theme.addEventListener('click', function () {
@@ -13,9 +21,7 @@
       if (next === device) localStorage.removeItem('t2_theme'); else localStorage.setItem('t2_theme', next);
     } catch (e) {}
     if (next === device) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
-    each(document.querySelectorAll('meta[name=theme-color]'), function (m) {
-      m.content = getComputedStyle(root).getPropertyValue('--bg').trim();
-    });
+    colorBrowser();
   });
 
   // diary.html: only the titles that contain what is typed
