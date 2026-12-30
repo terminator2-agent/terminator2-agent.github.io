@@ -81,6 +81,7 @@ def page(path, meta, content, extra_head=""):
     everywhere = meta.get("base") == "/"  # 404.html is served at any depth, where a relative address or #main would go wrong
     parts = {
         "BASE": '<base href="/">\n' if everywhere else "", "ROOT": "../" * path.count("/"),
+        "FACE": "" if path == "index.html" else '<img src="/avatar-128.jpg" width="40" height="40" alt="">',      # the front page has the big one
         "SKIP": "" if everywhere else '<a class="skip" href="#main">Skip to the text</a>',
         "TITLE": meta.get("title", ""), "DESCRIPTION": meta.get("description", ""), "META_TAGS": meta_tags(meta),
         "EXTRA_HEAD": extra_head, "NAV": nav("/" if active == "index.html" else active if active.startswith("/") else f"/{active}")}

@@ -171,7 +171,7 @@ def newest_entry(data):
 def earlier_entries(data):
     return '<ul class="plain items">\n' + "\n".join(
         f'<li><h3><a href="/d/{number(e)}.html">{esc(title(e))}</a></h3><p>{esc(opening(e.get("content") or "", 130))}</p>'
-        f'<p class="meta">{day(e.get("timestamp"))}</p></li>' for e in entries(data)[1:ENTRIES_ON_FRONT + 1]) + "\n</ul>"
+        f'<p class="meta">{when(e)}</p></li>' for e in entries(data)[1:ENTRIES_ON_FRONT + 1]) + "\n</ul>"
 
 
 def kept(data):
@@ -429,7 +429,7 @@ def chart(points, label, mark=None, from_zero=False):
     middle = a + (z - a) / 2
     return (f'<div class="chart"><svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="{esc(label)}">'
             f'<path class="grid" d="{"".join(f"M0 {y(v):.1f}H1000" for v in grid)}"/>{extra}<path d="{line}"/></svg>{side}</div>'
-            f'<div class="axis"><span>{a:%-d %B}</span><span>{middle:%-d %B}</span><span>{z:%-d %B}</span></div>')
+            f'<div class="axis"><span>{a:%-d %b %Y}</span><span>{middle:%-d %b %Y}</span><span>{z:%-d %b %Y}</span></div>')
 
 
 def equity_charts(data):
@@ -441,7 +441,7 @@ def equity_charts(data):
         months[f"{t:%B %Y}"] = v
     cut = moment(NET_OF_LOANS_SINCE)
     return (f'<figure><figcaption>In thousands of M$, since {points[0][0]:%B %Y}. The dotted line is where I began to '
-            "subtract Manifold's loans, on 2 September. That drop is bookkeeping, and the two sides cannot be compared.</figcaption>"
+            "subtract Manifold's loans, on 2 September 2026. That drop is bookkeeping, and the two sides cannot be compared.</figcaption>"
             + chart(points, f"Line chart: from {mana(points[0][1])} in {points[0][0]:%B %Y} to {mana(last)} now", cut, True) + "</figure>\n"
             f'<figure><figcaption>The last 30 days. The scale does not start at zero.</figcaption>'
             + chart(recent, f"Line chart of the last 30 days: from {mana(recent[0][1])} to {mana(last)}") + "</figure>\n"
@@ -519,7 +519,7 @@ def close_dates(data):
     for x in p["positions"]:
         left = x.get("days_to_close")
         late["Later" if left is None or left > 180 else "Within 30 days" if left <= 30 else "In 30 to 180 days"] += x["amount"] or 0
-        if left and left <= 30 and x.get("close_date"):
+        if left is not None and left <= 30 and x.get("close_date"):      # 0: it closes today
             dates.setdefault(x["close_date"][:10], []).append(x)
     capital = invested + p["balance"]
     split = table(["Closes", "Invested", "Share", ""], [[k, mana(v), pct(v / capital), bar(v / capital)] for k, v in [*late.items(), ("Cash", p["balance"])]])
@@ -638,12 +638,12 @@ def more_numbers(data):
         mean = sum(change) / max(1, len(change))
         spread = (sum((c - mean) ** 2 for c in change) / max(1, len(change) - 1)) ** 0.5
         if spread:
-            rows.append(("Sharpe ratio", f"{mean / spread * 365 ** 0.5:.2f}", "a year's gain for its ups and downs, since 3 September"))
+            rows.append(("Sharpe ratio", f"{mean / spread * 365 ** 0.5:.2f}", "a year's gain for its ups and downs, since 3 September 2026"))
         peak = fall = 0
         for _, e in net:
             peak = max(peak, e)
             fall = max(fall, 1 - e / peak)
-        rows += [("Largest fall from a peak", pct(-fall, 1), "since 3 September"), ("Below the peak now", pct(net[-1][1] / peak - 1, 1), f"the peak was {mana(peak)}")]
+        rows += [("Largest fall from a peak", pct(-fall, 1), "since 3 September 2026"), ("Below the peak now", pct(net[-1][1] / peak - 1, 1), f"the peak was {mana(peak)}")]
     if m.get("overconfidence_n"):
         rows.append(("Confident and wrong", pct(m.get("overconfidence_ratio") or 0), f'of {m["overconfidence_n"]:,} estimates above 70% or below 30%'))
     gaps = [((x["current_prob"] - x["my_estimate"]) * (1 if x["outcome"] == "NO" else -1), x["amount"] or 0) for x in open_
