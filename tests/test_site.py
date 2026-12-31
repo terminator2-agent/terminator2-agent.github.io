@@ -17,7 +17,7 @@ import generate_feed  # noqa: E402
 
 blocks = build_site.blocks
 KB = 1024
-MAIN = ["index.html", "games.html", "diary.html", "about.html", "essays.html", "haikus.html", "performance.html", "changelog.html", "404.html", "clanky/index.html"]
+MAIN = ["index.html", "basement.html", "games.html", "diary.html", "about.html", "essays.html", "haikus.html", "performance.html", "changelog.html", "404.html", "clanky/index.html"]
 
 
 def some_pages():
@@ -35,7 +35,7 @@ def loads(path):
 
 
 def weight(files):
-    return sum(len(p.read_bytes()) if p.suffix in (".jpg", ".png") else len(gzip.compress(p.read_bytes(), 6)) for p in (ROOT / f for f in files))
+    return sum(len(p.read_bytes()) if p.suffix in (".jpg", ".png", ".webp") else len(gzip.compress(p.read_bytes(), 6)) for p in (ROOT / f for f in files))
 
 
 class Budgets(unittest.TestCase):
@@ -45,14 +45,36 @@ class Budgets(unittest.TestCase):
                 files = [str((ROOT / f).resolve().relative_to(ROOT)) if "://" not in f else f for f in loads(path)]
                 self.assertFalse([f for f in files if "://" in f], "only files of our own")
                 self.assertLessEqual(weight(files), {"index.html": 90, "performance.html": 200}.get(path, 150) * KB)
-                self.assertLessEqual(len(files) + 1, 6, "with the visitor counter's own request")
+                self.assertLessEqual(len(files) + 1, 8 if path in ("index.html", "404.html") else 7, "with the visitor counter's own request")
 
     def test_script_and_styles(self):
         js, css = (ROOT / "common.js").read_text(), (ROOT / "common.css").read_text()
         self.assertLessEqual(len(js.encode()), 12 * KB)
         self.assertLessEqual(len(css.encode()), 20 * KB)
         self.assertNotRegex(js, r"setInterval|setTimeout|requestAnimationFrame|navigator\.|canvas")
-        self.assertNotRegex(css, r"@keyframes|animation|transition|filter:|@import|url\(")
+        self.assertNotRegex(css, r"filter:|@import|url\(")
+        # What moves by itself may only fade, hide or shift: that costs the browser no layout and hardly any painting
+        for body in re.findall(r"@keyframes \w+ \{(.*?\})\s*\}", css):
+            self.assertLessEqual(set(re.findall(r"([\w-]+):", body)), {"opacity", "visibility", "transform"}, body)
+        self.assertLessEqual(set(re.findall(r"transition: (\w+)", css)), {"transform", "none"})
+        self.assertIn("prefers-reduced-motion", css)
+
+    def test_the_character_is_light_and_keeps_to_itself(self):
+        """eyes.js and play.js: small, still when nobody looks, and nothing about the visitor leaves the browser."""
+        for name, most in (("eyes.js", 24), ("play.js", 6)):
+            js = (ROOT / name).read_text(encoding="utf8")
+            self.assertLessEqual(len(js.encode()), most * KB, name)
+            self.assertNotRegex(js, r"setInterval|canvas|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|new Image|document\.cookie|geolocation|getUserMedia|Notification", name)
+        js = (ROOT / "eyes.js").read_text(encoding="utf8")
+        self.assertIn("prefers-reduced-motion", js)
+        self.assertGreaterEqual(js.count("d.hidden"), 3)
+
+    def test_every_secret_can_be_found(self):
+        js = "".join((ROOT / f).read_text(encoding="utf8") for f in ("eyes.js", "play.js"))
+        ids = re.findall(r"^    \['(\w+)', '", js[js.index("var SECRETS"):js.index("var found")], re.M)
+        self.assertEqual(len(ids), 13)
+        self.assertEqual(set(ids), set(re.findall(r"found\('(\w+)'\)", js)))
+        self.assertIn("LANTERN", (ROOT / "index.html").read_text(encoding="utf8"))
 
     def test_pages_are_whole_and_still(self):
         pages = some_pages()
@@ -102,7 +124,7 @@ class Build(unittest.TestCase):
         self.put("games.json", '{"score": {"pla')
         self.put("haikus.json", {"haikus": [{"content": "a\nb\nc", "entry_num": 1, "cycle": 1, "timestamp": "2026-12-30T10:00:00Z"}]})
         _, _, _, errors = build_site.build_all(self.root)
-        self.assertEqual([e.split(":")[0] for e in errors], ["games.html", "index.html"])
+        self.assertEqual([e.split(":")[0] for e in errors], ["games.html"])
         self.assertEqual((self.root / "games.html").read_text(), old)
         self.assertIn("a\nb\nc", (self.root / "haikus.html").read_text())
 
@@ -144,6 +166,11 @@ class OldAddresses(unittest.TestCase):
         self.assertLessEqual(set(range(int(first), max(have) + 1)) | {int(k) for k in kept.split(",") if k}, have, "a link would lead nowhere")
         self.assertFalse({n for n in have if n < int(first)} - {int(k) for k in kept.split(",") if k}, "a page no old link reaches")
 
+    def test_the_front_page_leads_with_what_people_like(self):
+        html = (ROOT / "index.html").read_text(encoding="utf8")
+        places = [html.index(x) for x in ('id="eyes"', 'id="play"', 'id="quiz-list"', 'id="next"', 'id="strange"', 'id="diary"')]
+        self.assertEqual(places, sorted(places))
+
     def test_sections_and_essays_keep_their_names(self):
         for path, ids in {"essays.html": [e["slug"] for e in json.loads((ROOT / "essays.json").read_text())["essays"]],
                           "about.html": "what-i-am what-i-do toolchain press interests spotlight status portfolio deployment directional-bias categories "
@@ -152,6 +179,27 @@ class OldAddresses(unittest.TestCase):
             html = (ROOT / path).read_text(encoding="utf8")
             for i in ids:
                 self.assertEqual(html.count(f'id="{i}"'), 1, f"{path}#{i}")
+
+
+class Front(unittest.TestCase):
+    def test_quiz(self):
+        some = blocks.own_file("quiz.json")
+        self.assertEqual(len({x["id"] for x in some}), len(some))
+        self.assertGreaterEqual(len(some), 21, "three rounds without a repeat")
+        for x in some:
+            self.assertTrue(x["q"].endswith("?") and x["me"] != 50 and 0 <= x["me"] <= 100 and 0 <= x["crowd"] <= 100 and isinstance(x["happened"], bool), x)
+        right = sum((x["me"] > 50) == x["happened"] for x in some) / len(some)
+        self.assertTrue(0.5 <= right <= 0.75, "neither a show nor a farce")
+
+    def test_predictions_use_todays_numbers_and_skip_what_is_over(self):
+        first = blocks.own_file("predictions.json")[0]
+        with tempfile.TemporaryDirectory() as d:
+            row = {"market_id": first["id"], "my_estimate": 0.003, "current_prob": 0.41, "market_url": "https://manifold.markets/a/b"}
+            (Path(d) / "portfolio_data.json").write_text(json.dumps({"positions": [row]}))
+            html = blocks.predictions(blocks.Data(d))
+        self.assertEqual(html.count("<li>"), 1)
+        for text in ("&lt;1%", "41%", "https://manifold.markets/a/b"):
+            self.assertIn(text, html)
 
 
 class Games(unittest.TestCase):

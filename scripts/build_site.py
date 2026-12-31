@@ -84,7 +84,8 @@ def page(path, meta, content, extra_head=""):
         "FACE": "" if path == "index.html" else '<img src="/avatar-128.jpg" width="40" height="40" alt="">',      # the front page has the big one
         "SKIP": "" if everywhere else '<a class="skip" href="#main">Skip to the text</a>',
         "TITLE": meta.get("title", ""), "DESCRIPTION": meta.get("description", ""), "META_TAGS": meta_tags(meta),
-        "EXTRA_HEAD": extra_head, "NAV": nav("/" if active == "index.html" else active if active.startswith("/") else f"/{active}")}
+        "EXTRA_HEAD": extra_head, "BODY": ' class="clanky"' if active == "/clanky/" else "",
+        "NAV": nav("/" if active == "index.html" else active if active.startswith("/") else f"/{active}")}
     frame, rest = source("shell.html").split("{{CONTENT}}")
     frame, rest = (re.sub(r"\n{2,}", "\n", re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: parts[m[1]], x)) for x in (frame, rest))
     return frame + content + rest + "\n"
@@ -115,7 +116,7 @@ def problems(html):
         out.append("no title")
     if not links or links[1].count("<a href=") != source("nav.html").count("<a href="):
         out.append("navigation is not complete")
-    if "common.css" not in html or "common.js" not in html or "localStorage.getItem('t2_theme')" not in html:
+    if "common.css" not in html or "common.js" not in html or "eyes.js" not in html or "localStorage.getItem('t2_theme')" not in html:
         out.append("styles, script or theme are missing")
     if len(re.findall(r"<main\b", html)) != 1 or html.count("<h1") != 1:
         out.append("needs one <main> and one <h1>")

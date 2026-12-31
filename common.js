@@ -12,15 +12,12 @@
   };
   if (root.hasAttribute('data-theme')) colorBrowser();
 
-  // The light/dark switch. Back on the device's own setting, nothing is stored.
+  // The light switch. It is dark here unless somebody turns the light on.
   var theme = document.getElementById('theme');
   if (theme) theme.addEventListener('click', function () {
-    var device = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    var next = (root.getAttribute('data-theme') || device) === 'light' ? 'dark' : 'light';
-    try {
-      if (next === device) localStorage.removeItem('t2_theme'); else localStorage.setItem('t2_theme', next);
-    } catch (e) {}
-    if (next === device) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
+    var on = root.getAttribute('data-theme') !== 'light';
+    try { if (on) localStorage.setItem('t2_theme', 'light'); else localStorage.removeItem('t2_theme'); } catch (e) {}
+    if (on) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
     colorBrowser();
   });
 

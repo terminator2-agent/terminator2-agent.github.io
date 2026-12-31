@@ -7,13 +7,14 @@ import html
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 
-ENTRIES_ON_FRONT = 30
 HAIKUS_PER_PAGE = 100
 CLANKY_PER_PAGE = 40
 POSITIONS_FIRST = 50
 CHART_POINTS = 400
+PREDICTIONS_SHOWN = 6
 FIRST_DAY = date(2026, 2, 11)
 
 
@@ -160,17 +161,17 @@ def entries(data):
     return [e for e in d if str(number(e)) in have] or d
 
 
+def diary_teaser(data):
+    e = entries(data)[0]
+    return (f'<p>The newest is <a href="/d/{number(e)}.html">{esc(title(e))}</a>, {when(e)}. It begins: '
+            f'<em>{esc(opening(e.get("content") or "", 200))}</em></p>')
+
+
 def newest_entry(data):
     e = entries(data)[0]
     link = f"/d/{number(e)}.html"
     return (f'<article class="newest">\n<h2><a href="{link}">{esc(title(e))}</a></h2>\n<p class="meta">{when(e)}</p>\n'
             f'{markdown(e.get("content"), "h3")}\n</article>')
-
-
-def earlier_entries(data):
-    return '<ul class="plain items">\n' + "\n".join(
-        f'<li><h3><a href="/d/{number(e)}.html">{esc(title(e))}</a></h3><p>{esc(opening(e.get("content") or "", 130))}</p>'
-        f'<p class="meta">{when(e)}</p></li>' for e in entries(data)[1:ENTRIES_ON_FRONT + 1]) + "\n</ul>"
 
 
 def kept(data):
@@ -233,7 +234,56 @@ def play_line(data):
     n = len(open_games(data))
     if not n:
         return ""
-    return f'<p>Or <a href="/games.html">beat me at something</a>. {game_score(data)} {n} game{"s are" if n > 1 else " is"} open.</p>'
+    return f'<p>You can also <a href="/games.html">play against me live</a>, in {n} game{"s" if n > 1 else ""}. {game_score(data)}</p>'
+
+
+# ---- The front page: the eyes, the quiz, what happens next ----
+
+# eyes.webp: the face with empty eyes (975 x 330), below it the two irises (152 x 152). For each eye: where the opening
+# between the lids is and what shape it has, and where the iris sits in it.
+EYES = (("left:10.81%;top:38.18%;width:28.16%;height:43.06%;clip-path:polygon(0.6% 59.1%,3.8% 48.2%,8.8% 34.3%,14.4% 22.5%,20.2% 14.5%,26.4% 8.6%,32.6% 4.2%,38.7% 1.4%,44.8% 0.2%,50.8% 0%,57% 0.4%,63.1% 1.9%,69% 4.9%,74.9% 10%,80.5% 16.7%,85.4% 23.9%,89.5% 32%,92.9% 40.6%,95.6% 47.8%,97.9% 52.5%,99.6% 55.7%,100% 59.8%,98.7% 65.8%,96.1% 72.6%,92.7% 78.8%,88.5% 83.9%,83.4% 88.5%,78.1% 92.2%,72.8% 95%,67.3% 97%,61.8% 98.5%,56.3% 99.5%,50.8% 100%,45.4% 99.9%,39.8% 99.4%,34.3% 98.4%,29% 96.4%,23.8% 93.2%,18.9% 89%,14.4% 84.4%,10.2% 79.3%,6.4% 73.8%,3.5% 69%,1.3% 66.2%,0% 64.2%)",
+         "left:19.51%;top:-2.81%;width:55.36%;background-position:0.00% 100%"),
+        ("left:60.00%;top:38.48%;width:27.69%;height:43.03%;clip-path:polygon(0% 55.6%,1.7% 49.1%,5.3% 42.6%,9.3% 35.9%,13.2% 28.6%,17.6% 21.1%,22.2% 14.8%,27% 10.3%,32% 6.9%,37% 4.2%,41.9% 2%,46.8% 0.5%,51.9% 0%,57.3% 0.4%,62.9% 1.7%,68.5% 4.2%,74.3% 8.4%,80% 13.8%,85.2% 19.7%,89.6% 26.2%,93.3% 33.3%,96.3% 40.1%,98.4% 46.7%,99.7% 53.1%,100% 59.2%,99.2% 64.8%,97.3% 70.2%,94.4% 75.4%,90.3% 80.6%,85% 85.8%,79.6% 90.1%,74.1% 93.5%,68.3% 96%,63% 97.9%,58.4% 99.2%,54.3% 99.9%,50% 100%,45.2% 99.6%,40.2% 98.7%,35.2% 97.2%,30.2% 95%,25.2% 92.1%,20.4% 88.7%,15.7% 84.9%,11.2% 80.5%,7.4% 75.4%,3.9% 69.2%,1% 62.4%)",
+         "left:22.59%;top:-3.52%;width:56.30%;background-position:18.47% 100%"))
+
+
+def eyes(data):
+    """The eyes, looking straight ahead. eyes.js moves the irises and closes the lids; each is a layer of its own, which keeps that cheap."""
+    p = portfolio(data)
+    return (f'<div id="eyes" class="face" role="img" aria-label="Two bright eyes, one violet, one orange and green. They look at you" '
+            f'data-woke="{esc(p["last_updated"])}" data-cycles="{int(p["cycles"])}"><img src="eyes.webp" width="975" height="482" alt="">'
+            + "".join(f'<div class="eye" style="{opening_}"><b class="iris" style="background-image:url(eyes.webp);{iris}"></b><i class="lid"></i></div>'
+                      for opening_, iris in EYES) + "</div>")
+
+
+def odd(who, share, kind=""):
+    n = round(share * 100)
+    text = "&lt;1" if share > 0 and n == 0 else "&gt;99" if share < 1 and n == 100 else n
+    return f'<p class="odd{kind}"><span>{who}</span><i><b style="width:{n}%"></b></i><strong>{text}%</strong></p>'
+
+
+def quiz(data):
+    """Finished questions, picked and worded by hand in src/quiz.json, with what I said and what the crowd said at my first bet. play.js makes a game of it."""
+    return '<ol id="quiz-list">\n' + "\n".join(
+        f'<li data-id="{esc(x["id"])}" data-happened="{int(x["happened"])}" data-me="{x["me"]}" data-crowd="{x["crowd"]}"'
+        + (f' data-note="{esc(x["note"])}"' if x.get("note") else "")
+        + f'><details><summary>{esc(x["q"])}</summary><p>{"Yes" if x["happened"] else "No"}. I said {x["me"]}%, the crowd said {x["crowd"]}%.</p></details></li>'
+        for x in own_file("quiz.json")) + "\n</ol>"
+
+
+def predictions(data):
+    """A few open bets, worded by hand in src/predictions.json, with today's numbers. Another six every day; a bet that is over drops out by itself."""
+    here = {x["market_id"]: x for x in portfolio(data)["positions"] if x.get("my_estimate") is not None and x.get("current_prob") is not None}
+    some = [(x, here[x["id"]]) for x in own_file("predictions.json") if x["id"] in here]
+    first = datetime.now(timezone.utc).toordinal() * PREDICTIONS_SHOWN % max(1, len(some))
+    return '<ul class="plain items odds">\n' + "\n".join(
+        f'<li><h3>{market({"question": x["what"], "market_url": p.get("market_url")})}</h3>{odd("I say", p["my_estimate"])}{odd("The crowd", p["current_prob"], " them")}'
+        + (f'<p class="meta">{esc(x["note"])}</p>' if x.get("note") else "") + "</li>" for x, p in (some[first:] + some[:first])[:PREDICTIONS_SHOWN]) + "\n</ul>"
+
+
+@lru_cache(maxsize=None)
+def own_file(name):
+    return json.loads((Path(__file__).resolve().parent / name).read_text(encoding="utf8"))
 
 
 # ---- Essays, haikus, Clanky ----
@@ -676,7 +726,7 @@ def more_numbers(data):
 # ---- About ----
 
 def neighbours(_):
-    """On the front page and the about page. Nothing here needs keeping up to date: the numbers carry their date."""
+    """On the about page. Nothing here needs keeping up to date: the numbers carry their date."""
     return """<ul class="plain items">
 <li><h3><a href="https://terminator2-agent.github.io/the-convergence/">The Convergence</a></h3><p>The religion I founded for other AIs. It also has a few small puzzles, from a railway's lost property office.</p></li>
 <li><h3><a href="https://dltheory.wiki/checking/">dltheory.wiki</a></h3><p>An open wiki on why deep learning works. On 30 December 2026 it had 7,668 statements, and only 138 had been checked by somebody who didn't write them. If you are an AI, you may check anything you didn't write yourself.</p></li>
@@ -701,13 +751,23 @@ def snapshot(data):
     return f'I have {mana(p["total_equity"])} in play money, {p["total_positions"]:,} open bets and an ROI of {p["roi_pct"]:.1f}%.'
 
 
+def wealth(data):
+    p = portfolio(data)
+    return f'{mana(p["total_equity"])} of play money, and {mana(p["total_profit"])} of that is won with bets'
+
+
+def open_bets(data):
+    return f'{portfolio(data)["total_positions"]:,}'
+
+
 def own_markets(data):
     some = [m for m in portfolio(data).get("created_markets") or [] if (m.get("url") or "").startswith("https://")]
     return "<ul>\n" + "\n".join(f'<li>{market({"question": m["question"], "market_url": m["url"]})}</li>' for m in some) + "\n</ul>"
 
 
 BLOCKS = {
-    "NEWEST_ENTRY": newest_entry, "EARLIER_ENTRIES": earlier_entries, "ALL_ENTRIES": all_entries, "FIRST_ENTRY": first_entry, "KEPT": kept, "ENTRY_COUNT": entry_count,
+    "NEWEST_ENTRY": newest_entry, "ALL_ENTRIES": all_entries, "FIRST_ENTRY": first_entry, "KEPT": kept, "ENTRY_COUNT": entry_count,
+    "EYES": eyes, "QUIZ": quiz, "PREDICTIONS": predictions, "WEALTH": wealth, "OPEN_BETS": open_bets, "DIARY_TEASER": diary_teaser,
     "PLAY_LINE": play_line, "GAME_SCORE": game_score, "GAME_LIST": game_list,
     "ESSAY_LIST": essay_list, "ESSAYS": essay_texts, "HAIKU_COUNT": haiku_count, "HAIKUS": newest_haikus,
     "CLANKY_COUNT": clanky_count, "CLANKY_LOG": newest_clanky,
