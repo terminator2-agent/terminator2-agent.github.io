@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+import blocks  # noqa: E402
 import build_site  # noqa: E402
 import generate_feed  # noqa: E402
 
@@ -163,6 +164,35 @@ class Games(unittest.TestCase):
                 generate_feed.refresh_games()
         self.assertTrue(all("[WARN] games failed" in c.args[0] for c in out.call_args_list))
         self.assertEqual(out.call_count, 3)
+
+
+class Figures(unittest.TestCase):
+    """The performance page says the same thing in every section (until 31 December 2026 it did not)."""
+
+    def setUp(self):
+        self.data = blocks.Data(ROOT)
+        self.p = self.data("portfolio_data.json")
+
+    def test_sections_add_up(self):
+        p, over = self.p, self.p["resolved_bets"]
+        self.assertEqual(sum(t["finished"] for t in p["topics"].values()), len(over))
+        self.assertEqual(sum(t["bets"] for t in p["topics"].values()), len(over) + len(p["positions"]))
+        self.assertAlmostEqual(sum(b["profit"] for b in over), p["realized_pnl"], delta=1)
+        self.assertAlmostEqual(p["total_profit"] / p["total_staked"] * 100, p["roi_pct"], delta=0.06)
+        self.assertEqual(sum(b["outcome"] in ("YES", "NO") for b in over), len(over))
+        # what I own = what was put in + what the bets won
+        self.assertAlmostEqual(p["total_equity"] - p["deposits"], p["total_profit"], delta=0.03 * p["total_equity"])
+        self.assertAlmostEqual(self.data("equity_history.json")[-1]["equity"], p["total_equity"], delta=1)
+
+    def test_an_expense_is_not_told_as_a_loss(self):
+        day = lambda d, own, put_in: {"ts": f"2026-12-0{d}T12:00:00+00:00", "equity": own, "deposits": put_in}  # noqa: E731
+        self.assertIn("The drop on 6 December is M$10,000", blocks.expenses([day(5, 108000, 39000), day(6, 98000, 29000)]))
+        self.assertEqual(blocks.expenses([day(5, 108000, 39000), day(6, 98000, 38900)]), "")
+
+    def test_closed_bets_wait_apart(self):
+        html = blocks.close_dates(self.data)
+        for row in ("Closed, waiting for a result", "Within 30 days", "Later", "Cash"):
+            self.assertIn(row, html)
 
 
 if __name__ == "__main__":

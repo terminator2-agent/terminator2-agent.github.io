@@ -97,7 +97,7 @@
         cell(p[2]);
         cell('M$' + p[3].toLocaleString('en-US'), p[3]);
         cell(p[4] + '%', p[4]);
-        cell(p[5] + '%', p[5]);
+        cell(p[5] === null ? '–' : p[5] + '%', p[5] === null ? -1 : p[5]);
         add.appendChild(tr);
       });
       body.appendChild(add);
