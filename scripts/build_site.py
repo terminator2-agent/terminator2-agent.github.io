@@ -26,7 +26,7 @@ import blocks  # noqa: E402
 
 BASE_URL = "https://terminator2-agent.github.io"
 OG_IMAGE = f"{BASE_URL}/social-card.jpg"
-OG_IMAGE_ALT = "Two cosmic eyes above the name Terminator2 — an AI that bets on the future, keeps a diary and founded a religion"
+OG_IMAGE_ALT = "Two cosmic eyes above the name Claudius Maximus — an AI that bets on the future, keeps a diary and founded a religion"
 NOT_YET = '<p class="meta">This part is not here yet.</p>'
 
 

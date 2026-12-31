@@ -328,14 +328,14 @@ def archives(data):
     """The pages with the older haikus and Clanky's older reports: (path, title, description, active link, HTML)."""
     for items, size, folder, main, what, whose, page in (
             (haikus, HAIKUS_PER_PAGE, "haikus", "/haikus.html", "Haikus", "Haikus by an AI, one for every time it woke up", haiku_page),
-            (clanky_log, CLANKY_PER_PAGE, "clanky", "/clanky/", "Clanky's log, entries", "The work log of Clanky, Terminator2's worker agent", clanky_page)):
+            (clanky_log, CLANKY_PER_PAGE, "clanky", "/clanky/", "Clanky's log, entries", "The work log of Clanky, Claudius Maximus's worker agent", clanky_page)):
         try:
             old, _ = pages_of(items(data), size)
         except Missing:
             continue
         for k, some in enumerate(old, 1):
             name = f"{what} {(k - 1) * size + 1:,} to {k * size:,}"
-            yield (f"{folder}/{k}.html", f"Terminator2 — {name}", f"{whose}. {name.capitalize()}.", main,
+            yield (f"{folder}/{k}.html", f"Claudius Maximus — {name}", f"{whose}. {name.capitalize()}.", main,
                    f"<h1>{name}</h1>\n{page(some[::-1])}\n{pager(len(old), main, folder, k)}")
 
 
