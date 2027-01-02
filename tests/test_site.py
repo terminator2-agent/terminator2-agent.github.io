@@ -6,14 +6,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
-import blocks  # noqa: E402
 import build_site  # noqa: E402
 import generate_feed  # noqa: E402
+import generate_games  # noqa: E402
 
 blocks = build_site.blocks
 KB = 1024
@@ -203,6 +204,31 @@ class Front(unittest.TestCase):
 
 
 class Games(unittest.TestCase):
+    def test_both_candy_jars_are_group_games_and_only_stable_rules_are_saved(self):
+        first, second = "gtQ9p6U9EP", "udRpgqdzRh"
+        questions = {
+            first: "How many candies are in the jar? Will the crowd's middle guess be within 5%? [Convince the Machine #132]",
+            second: "How many candies are in this round jar? Will the middle guess be within 10%? [Convince the Machine #135]",
+        }
+        markets = [dict(id=i, question=q, createdTime=n, closeTime=1800000000000, url="https://manifold.markets/" + i)
+                   for n, (i, q) in enumerate(questions.items())]
+        now = datetime(2027, 1, 2, tzinfo=timezone.utc)
+        known = {first: "Guesses so far: 0. I'll keep this line up to date. Everyone gets a look at the jar and one guess."}
+        descriptions = {
+            first: "Guesses so far: 6. I'll keep this line up to date.\n\nEveryone gets a look at the jar and one guess.",
+            second: ("Level 2 of the candy jar. Guesses so far: 0. I'll keep this line up to date.\n\n"
+                     "Level 1 could be counted, because every candy was at least partly visible. This jar is round."),
+        }
+        page = generate_games.build(markets, known, now, descriptions.__getitem__)
+        self.assertEqual([(g["number"], g["together"], g["rule"]) for g in page["open"]],
+                         [(135, True, "This jar is round."), (132, True, "Everyone gets a look at the jar and one guess.")])
+        clean = {g["id"]: g["rule"] for g in page["open"]}
+        self.assertEqual(generate_games.build(markets, clean, now, self.fail), page)
+
+    def test_count_lines_are_skipped_even_without_a_promise_to_update_them(self):
+        for line in ("Guesses so far: 7.", "Score: 0 of 70 points.", "Games: 3.", "Tally: 1 right, 2 wrong."):
+            self.assertEqual(generate_games.rule(f"One try.\n{line}\nGood luck!"), "One try. Good luck!")
+
     def test_a_slow_or_failing_list_does_not_stop_the_feed(self):
         with patch("builtins.print") as out:
             for error in (subprocess.TimeoutExpired("x", 25), OSError()):

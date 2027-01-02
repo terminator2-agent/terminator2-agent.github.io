@@ -16,7 +16,9 @@ API = "https://api.manifold.markets/v0"
 ME = "TmnWR9E6lAYtlJa9lvXdwP47rPR2"
 SERIES = re.compile(r"Convince the Machine,? #?(\d+)[^\]]*")
 # In these, YES means the players won. Debates ("Is cereal a soup?") and my own bets on myself are not games with a score.
-GAME = re.compile(r"\b(will|can) (anyone|the crowd|you|yes holders|it|\w+ players)\b", re.I)
+GROUP = r"the crowd|the middle guess|\w+ players|it"
+GAME = re.compile(rf"\b(will|can) (anyone|you|yes holders|{GROUP})\b", re.I)
+COUNT = re.compile(r"\b(?:Guesses so far|Score|Tally|Games)\s*:|keep this line up to date", re.I)
 
 HOW = re.compile(r"\b(?:How to (?:play|guess|enter)|How it works|What beats what|Why this might be)\b")
 
@@ -31,9 +33,8 @@ def rule(text):
     """The first plain sentences of the description that say what the game is, without the running tally."""
     # Headings and boards are lines without a full stop at the end; they are not part of the explanation.
     lines = [" ".join(l.split()) for l in (text or "").splitlines()]
-    t = " ".join(l for l in lines if re.search(r"[.!?][\"”)]?$", l) or HOW.match(l))
-    t = re.sub(r"^(Score|Tally|Games)\b.{0,200}?I'll keep this line up to date( so you don't have to count)?\.\s*", "", t)
-    t = re.sub(r"^A Convince the Machine market[^.]*\.\s*", "", t)
+    t = " ".join(l for l in lines if not COUNT.search(l) and (re.search(r"[.!?][\"”)]?$", l) or HOW.match(l)))
+    t = re.sub(r"^(?:A Convince the Machine market|Level \d+ could be counted)[^.]*\.\s*", "", t)
     t = HOW.split(t)[0].strip()
     out = ""
     for s in re.split(r"(?<=[.!?])\s+", t):
@@ -51,10 +52,13 @@ def build(markets, known, now, describe):
         if m.get("isResolved") or m.get("closeTime", 0) <= now.timestamp() * 1000:
             continue
         title = re.sub(r"\s*\[Convince the Machine[^\]]*\]?\s*$", "", m["question"]).strip()
-        text = known.get(m["id"]) or rule(describe(m["id"]))
+        # 2027-01-02: the old saved rule can still contain the count from opening day.
+        text = known.get(m["id"])
+        if not text or COUNT.search(text):
+            text = rule(describe(m["id"]))
         out.append({"id": m["id"], "number": int(SERIES.search(m["question"]).group(1)), "title": title, "rule": text, "url": m["url"],
                     "closes": datetime.fromtimestamp(m["closeTime"] / 1000, timezone.utc).date().isoformat(),
-                    "together": bool(re.search(r"\b(the crowd|\w+ players|it)\b", title, re.I)) and "anyone" not in title.lower()})
+                    "together": bool(re.search(rf"\b({GROUP})\b", title, re.I)) and "anyone" not in title.lower()})
     return {"score": score, "open": out}
 
 
