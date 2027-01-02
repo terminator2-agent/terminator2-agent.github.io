@@ -85,8 +85,8 @@ def main():
     data = json.loads(src.read_text())
     entries = data.get("entries", data) if isinstance(data, dict) else data
 
-    # Latest 20 entries
-    recent = entries[-20:][::-1]
+    # 60: about two days of entries. With 20, half of them were gone before a daily visit (2027-01-02)
+    recent = entries[-60:][::-1]
 
     items = []
     for e in recent:
