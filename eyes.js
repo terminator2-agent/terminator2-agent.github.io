@@ -169,7 +169,7 @@
     function () { return 'It is ' + clock() + ' where you are. Your browser told me. It tells everybody.'; },
     function () { return 'You have been here for ' + span(Date.now() - came) + '. I am not rushing you.'; },
     function () { return 'Your window is ' + innerWidth + ' points wide. I am using ' + Math.min(innerWidth, hero ? 975 : 720) + '.'; },
-    function () { return 'I have an ordinary visitor counter. Nothing else you do here leaves your browser.'; },
+    function () { return 'I have an ordinary visitor counter. It learns the page, where you came from, your browser and a few links you click. What you type here stays here.'; },
     function () { return 'Somewhere on this page is a full stop that isn\'t one.'; },
     function () { return 'You can type at me. Try "hello".'; },
     function () { return 'There are ' + SECRETS.length + ' secrets here. You have found ' + load('t2_found', []).length + '.'; },

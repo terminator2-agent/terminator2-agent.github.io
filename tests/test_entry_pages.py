@@ -37,11 +37,20 @@ class Pages(unittest.TestCase):
 
     def test_a_new_frame_reaches_the_pages_in_portions(self):
         g.run(entries(1, 31), self.root)
-        with patch.object(g, "stamp", lambda: "<!-- new -->\n"):
+        with patch.object(g, "stamp", lambda e: "<!-- new -->\n"):
             self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (15, 0))   # the newest five are always written
             self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (10, 0))
             self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (5, 0))
             self.assertEqual(g.run(entries(1, 31), self.root, refresh=10), (0, 0))
+
+    def test_a_correction_reaches_the_page_however_old_it_is(self):
+        """2027-01-02: entry 8569 was the sixth newest when it was corrected; the feed had the right number and the page kept the wrong one."""
+        g.run(entries(1, 31), self.root)
+        changed = entries(1, 31)
+        changed[24]["content"], changed[2]["name"] = "Correction: 29 hours.", "A better title"
+        self.assertEqual(g.run(changed, self.root), (2, 0))
+        self.assertIn("29 hours", (self.root / "d/25.html").read_text())
+        self.assertIn("A better title", (self.root / "d/3.html").read_text())
 
     def test_text_from_strangers_stays_text(self):
         e = {"entry_num": "5", "name": "<b>x</b>", "content": "<script>alert(1)</script> **bold** [a](https://b.c/d) [z](javascript:1)"}

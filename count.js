@@ -27,7 +27,7 @@
 			e: !!(vars.event || goatcounter.event),
 			s: window.screen.width,
 			b: is_bot(),
-			q: location.search,
+			q: '',     // ours, 2027-01-02: what somebody searched for stays with them
 		}
 
 		var rcb, pcb, tcb  // Save callbacks to apply later.
@@ -96,7 +96,7 @@
 			if (a.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, ''))
 				loc = a
 		}
-		return (loc.pathname + loc.search) || '/'
+		return loc.pathname || '/'     // ours, 2027-01-02: without the query
 	}
 
 	// Run function after DOM is loaded.

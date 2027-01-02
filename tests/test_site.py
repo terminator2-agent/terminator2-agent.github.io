@@ -209,6 +209,14 @@ class Numbers(unittest.TestCase):
                 self.assertEqual(menu, ["/", "/stats.html", "/performance.html", "/writing.html", "/games.html", "/clanky/", "/about.html"])
 
 
+class Counter(unittest.TestCase):
+    def test_the_visitor_counter_never_gets_the_search_words(self):
+        """2027-01-02: the browser's search box opens diary.html?q=WORDS, and the counter sent them on, under a voice that promised it doesn't."""
+        code = (ROOT / "count.js").read_text(encoding="utf8")
+        self.assertIn("q: '',", code)
+        self.assertIn("return loc.pathname || '/'", code)
+
+
 class Front(unittest.TestCase):
     def test_quiz(self):
         some = blocks.own_file("quiz.json")

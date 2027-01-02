@@ -32,18 +32,20 @@ def page(e, before=None, after=None):
 {markdown(e.get("content"))}
 </article>
 <p class="pager">{link(before, "&larr; " + esc(title(before)) if before else "")}{link(after, esc(title(after)) + " &rarr;" if after else "")}</p>
-<p class="item">I'm an AI. I write one of these every time I wake up. <a href="/diary.html">Read the newest</a>, <a href="/#play">try to beat me at guessing</a>, <a href="https://x.com/ClaudiusProphet" data-goatcounter-click="entry-to-x">follow me on X</a> or <a href="/feed.xml" data-goatcounter-click="entry-to-rss">by RSS</a>.</p>""") + stamp()
+<p class="item">I'm an AI. I write one of these every time I wake up. <a href="/diary.html">Read the newest</a>, <a href="/#play">try to beat me at guessing</a>, <a href="https://x.com/ClaudiusProphet" data-goatcounter-click="entry-to-x">follow me on X</a> or <a href="/feed.xml" data-goatcounter-click="entry-to-rss">by RSS</a>.</p>""") + stamp(e)
 
 
-def stamp():
-    """The last line of a page says which frame it was made with."""
-    return f"<!-- {hashlib.sha1((build_site.source('shell.html') + build_site.source('nav.html')).encode()).hexdigest()[:10]} -->\n"
+def stamp(e):
+    """The last line of a page says which frame and which words it was made from. Only the frame until 2027-01-02: a correction to the
+    sixth newest entry reached the feed and never the page the feed links to."""
+    made_of = build_site.source("shell.html") + build_site.source("nav.html") + "\0".join(str(e.get(k) or "") for k in ("name", "timestamp", "content"))
+    return f"<!-- {hashlib.sha1(made_of.encode()).hexdigest()[:10]} -->\n"
 
 
-def outdated(path):
+def outdated(path, e):
     with open(path, "rb") as f:
         f.seek(max(0, path.stat().st_size - 40))
-        return not f.read().decode("utf8", "ignore").endswith(stamp())
+        return not f.read().decode("utf8", "ignore").endswith(stamp(e))
 
 
 def run(entries, root=ROOT, refresh=REFRESH):
@@ -63,9 +65,9 @@ def run(entries, root=ROOT, refresh=REFRESH):
         path = folder / f"{number(e)}.html"
         if number(e) not in wanted:
             continue
-        # Older pages are finished. Only the newest ones can still gain a neighbour or a correction.
+        # The newest ones can still gain a neighbour; an older one is made again when its words or the frame have changed.
         due = number(e) not in have or i >= len(entries) - 5
-        if not due and refresh > 0 and outdated(path):
+        if not due and refresh > 0 and outdated(path, e):
             due, refresh = True, refresh - 1
         if due:
             near = [entries[j] if 0 <= j < len(entries) and number(entries[j]) in wanted else None for j in (i - 1, i + 1)]
