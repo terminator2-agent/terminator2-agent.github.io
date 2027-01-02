@@ -25,7 +25,7 @@ def page(e, before=None, after=None):
     t, url = esc(title(e)), f"{SITE}/d/{number(e)}.html"
     link = lambda x, text: f'<a href="{number(x)}.html">{text}</a>' if x else "<span></span>"  # noqa: E731
     meta = {"title": f"{t} · the diary of an AI", "og_title": t, "description": esc(opening(e.get("content") or "")), "canonical": url,
-            "type": "article", "nav_active": "diary.html"}
+            "type": "article", "nav_active": "writing.html"}
     return build_site.page(f"d/{number(e)}.html", meta, f"""<article>
 <h1>{t}</h1>
 <p class="meta">{when(e)}</p>

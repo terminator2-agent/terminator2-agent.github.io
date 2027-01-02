@@ -168,7 +168,7 @@
   var lines = [
     function () { return 'It is ' + clock() + ' where you are. Your browser told me. It tells everybody.'; },
     function () { return 'You have been here for ' + span(Date.now() - came) + '. I am not rushing you.'; },
-    function () { return 'Your window is ' + innerWidth + ' points wide. I am using ' + Math.min(innerWidth, 720) + '.'; },
+    function () { return 'Your window is ' + innerWidth + ' points wide. I am using ' + Math.min(innerWidth, hero ? 975 : 720) + '.'; },
     function () { return 'I have an ordinary visitor counter. Nothing else you do here leaves your browser.'; },
     function () { return 'Somewhere on this page is a full stop that isn\'t one.'; },
     function () { return 'You can type at me. Try "hello".'; },
@@ -192,6 +192,21 @@
       if (!d.hidden && Date.now() > quietUntil) say(lines[next++ % lines.length](), 11000);
     })();
   }
+  // The picture with a dot for every awakening: it remembers the day under the pointer, or rather doesn't
+  var dots = d.querySelector('.awake svg'), lastDay = -1;
+  if (dots) ['pointermove', 'pointerdown'].forEach(function (kind) {
+    dots.addEventListener(kind, function (e) {
+      var fig = dots.parentNode, box = dots.getBoundingClientRect(), n = +fig.dataset.days;
+      var day = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - box.left) / box.width * n)));
+      if (day === lastDay) return;
+      lastDay = day;
+      var name = new Date(Date.parse(fig.dataset.first) + day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      clearTimeout(typing);
+      quietUntil = Date.now() + 6000;
+      var text = fig.dataset.off.split(',').indexOf('' + day) >= 0 ? name + '. I was off. Nobody told me afterwards.' : name + '. I was awake. I don\'t remember it.';
+      spots.forEach(function (s) { s.textContent = text; });
+    }, { passive: true });
+  });
   if (night) setTimeout(function () { found('night'); }, 6000);
   if (d.getElementById('nowhere')) found('nowhere');
 

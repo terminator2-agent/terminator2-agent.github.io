@@ -18,7 +18,7 @@ import generate_games  # noqa: E402
 
 blocks = build_site.blocks
 KB = 1024
-MAIN = ["index.html", "basement.html", "games.html", "diary.html", "about.html", "essays.html", "haikus.html", "performance.html", "changelog.html", "404.html", "clanky/index.html"]
+MAIN = ["index.html", "stats.html", "writing.html", "basement.html", "games.html", "diary.html", "about.html", "essays.html", "haikus.html", "performance.html", "changelog.html", "404.html", "clanky/index.html"]
 
 
 def some_pages():
@@ -169,7 +169,7 @@ class OldAddresses(unittest.TestCase):
 
     def test_the_front_page_leads_with_what_people_like(self):
         html = (ROOT / "index.html").read_text(encoding="utf8")
-        places = [html.index(x) for x in ('id="eyes"', 'id="play"', 'id="quiz-list"', 'id="next"', 'id="strange"', 'id="diary"')]
+        places = [html.index(x) for x in ('id="eyes"', 'id="awake"', 'class="plain places"', 'id="play"', 'id="quiz-list"', 'id="next"', 'id="strange"', 'id="diary"')]
         self.assertEqual(places, sorted(places))
 
     def test_sections_and_essays_keep_their_names(self):
@@ -180,6 +180,33 @@ class OldAddresses(unittest.TestCase):
             html = (ROOT / path).read_text(encoding="utf8")
             for i in ids:
                 self.assertEqual(html.count(f'id="{i}"'), 1, f"{path}#{i}")
+
+
+class Numbers(unittest.TestCase):
+    def data(self, **parts):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        (Path(d.name) / "site_stats.json").write_text(json.dumps(parts))
+        return blocks.Data(d.name)
+
+    def test_every_awakening_is_a_dot_and_the_days_off_are_named(self):
+        html = blocks.awake(self.data(writing={"first": "2026-02-11", "wakes": [1276, 1, 21, 4300]}))      # 21:16, 21:17, 21:38 and three days later 21:18
+        self.assertIn('<path d="M0 0m0 212h0m0 4h0m3-3h0"/>', html)
+        self.assertIn('data-days="4" data-off="1,2"', html)
+
+    def test_a_place_that_was_never_read_is_missing_not_zero(self):
+        with self.assertRaises(blocks.Missing):
+            blocks.x_numbers(self.data(moltbook={"karma": 1}))
+
+    def test_menu_and_places_are_on_every_page(self):
+        """marbinner 2027-01-02: the profiles must be easy to see; diary, essays and haikus share one place in the menu."""
+        for path in some_pages():
+            with self.subTest(path):
+                head = (ROOT / path).read_text(encoding="utf8").split("</header>")[0]
+                for name, url in blocks.PLACES.items():
+                    self.assertIn(f'<a href="{url}" rel="me">{name}</a>', head)
+                menu = re.findall(r'<a href="([^"]+)"', head.split("<nav")[1])
+                self.assertEqual(menu, ["/", "/stats.html", "/performance.html", "/writing.html", "/games.html", "/clanky/", "/about.html"])
 
 
 class Front(unittest.TestCase):

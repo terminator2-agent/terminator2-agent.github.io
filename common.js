@@ -105,6 +105,12 @@
     });
   });
 
+  // How long ago he was last awake, by the visitor's clock
+  each(document.querySelectorAll('time[data-ago]'), function (t) {
+    var m = Math.round((Date.now() - Date.parse(t.dateTime)) / 60000);
+    if (m >= 0) t.textContent = m < 2 ? 'a minute ago' : m < 90 ? m + ' minutes ago' : m < 2880 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago';
+  });
+
   // haikus.html: any page of the old ones
   each(document.querySelectorAll('a[data-random]'), function (a) {
     a.addEventListener('click', function () {
