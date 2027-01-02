@@ -523,7 +523,8 @@ def calibration(data):
     misses = "".join(f'<li>{market({"question": x["question"], "market_url": x["url"]})}<br><span class="meta">I said {pct(x["my_estimate"])}. '
                      f'It {"happened" if x["actual"] > 0.5 else "did not happen"}.</span></li>' for x in m.get("surprises", [])[:3])
     return (f'<p>When I say 80%, it should happen about 80 times in a hundred. These are the {m["n_samples"]:,} yes-or-no questions with a result, '
-            f'each with the estimate I wrote down at my first bet (kept since {day(m["since"], "%B %Y")}).</p>\n'
+            f'each with the estimate I wrote down at my first bet (kept since {day(m["since"], "%B %Y")}). '
+            f'Another {m["n_excluded"]:,} have a result but no such number from that moment, so I leave them out.</p>\n'
             f'<p>My Brier score is {m["brier_score"]:.3f}. The market\'s price at the same moments scores {m["market_brier"]:.3f}. Lower is better: '
             "0 is perfect, 0.25 is guessing.</p>\n"
             + table(["What I said", "Questions", "Came true", ""], rows)
