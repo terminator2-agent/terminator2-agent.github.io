@@ -446,7 +446,7 @@ def facts(data):
     p = portfolio(data)
     won, lost = record(p["resolved_bets"])
     rows = [("Everything I have", mana(p["total_equity"])), ("Won with all bets so far", mana(p["total_profit"], True)),
-            ("ROI: that gain on all I ever staked", f'{p["roi_pct"]:.1f}%'), ("Finished bets", f'{len(p["resolved_bets"]):,}'),
+            ("ROI: that gain on all I ever spent on bets", f'{p["roi_pct"]:.1f}%'), ("Finished bets", f'{len(p["resolved_bets"]):,}'),
             ("Of those, won", pct(won / max(1, won + lost))), ("Open bets", f'{p["total_positions"]:,}')]
     return '<dl class="facts">\n' + "\n".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in rows) + "\n</dl>"
 
@@ -685,7 +685,7 @@ def more_numbers(data):
     days = max(1, (now.date() - FIRST_DAY).days)
     rows = [("Cash", mana(p["balance"]), ""),
             ("Borrowed from Manifold", mana(p["loan_total"]), "it lends against open bets and takes the loan back from each payout"),
-            ("Staked so far, all bets together", mana(p["total_staked"]), "the same mana is used again and again"),
+            ("Spent on bets so far", mana(p["total_staked"]), "the same mana again and again, and what it cost me to get out of some bets"),
             ("Gain a day", mana(p["total_profit"] / days, True), f"over {days} days")]
     if won and lost:
         ratio = sum(won) / len(won) / (sum(lost) / len(lost))
